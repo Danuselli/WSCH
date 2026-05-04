@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WSCH Desktop</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="app-header">
+        <div>
+          <h1>WSCH Desktop</h1>
+          <p class="subtitle">Testbares MVP mit lokalen Daten</p>
+        </div>
+        <div id="appMeta" class="meta-chip">Lade App-Info...</div>
+      </header>
+
+      <nav class="tabs" aria-label="Navigation">
+        <button class="tab is-active" data-tab="dashboard">Dashboard</button>
+        <button class="tab" data-tab="teams">Teams</button>
+        <button class="tab" data-tab="players">Spieler</button>
+        <button class="tab" data-tab="settings">Settings</button>
+      </nav>
+
+      <section id="tab-dashboard" class="tab-panel is-active">
+        <div class="grid stats-grid">
+          <article class="card stat-card">
+            <h2>Teams</h2>
+            <p id="metricTeams" class="metric">0</p>
+          </article>
+          <article class="card stat-card">
+            <h2>Spieler</h2>
+            <p id="metricPlayers" class="metric">0</p>
+          </article>
+          <article class="card stat-card">
+            <h2>Durchschnitt Rating</h2>
+            <p id="metricRating" class="metric">0</p>
+          </article>
+        </div>
+
+        <article class="card">
+          <h2>Letzte Spieler</h2>
+          <ul id="recentPlayers" class="list"></ul>
+        </article>
+      </section>
+
+      <section id="tab-teams" class="tab-panel">
+        <article class="card">
+          <h2>Team anlegen</h2>
+          <form id="teamForm" class="form-grid">
+            <label>
+              Teamname
+              <input id="teamName" name="name" required maxlength="80" />
+            </label>
+            <label>
+              Trainer
+              <input id="teamCoach" name="coach" maxlength="80" />
+            </label>
+            <button type="submit" class="btn btn-primary">Team speichern</button>
+          </form>
+        </article>
+
+        <article class="card">
+          <h2>Teamliste</h2>
+          <ul id="teamList" class="list"></ul>
+        </article>
+      </section>
+
+      <section id="tab-players" class="tab-panel">
+        <article class="card">
+          <h2>Spieler anlegen</h2>
+          <form id="playerForm" class="form-grid form-grid-two">
+            <label>
+              Vorname
+              <input name="firstName" required maxlength="80" />
+            </label>
+            <label>
+              Nachname
+              <input name="lastName" required maxlength="80" />
+            </label>
+            <label>
+              Position
+              <input name="position" required maxlength="50" />
+            </label>
+            <label>
+              Team
+              <select id="playerTeam" name="teamId"></select>
+            </label>
+            <label>
+              Rating (1-100)
+              <input name="rating" type="number" min="1" max="100" value="50" required />
+            </label>
+            <button type="submit" class="btn btn-primary">Spieler speichern</button>
+          </form>
+        </article>
+
+        <article class="card">
+          <h2>Spielerliste</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Position</th>
+                  <th>Team</th>
+                  <th>Rating</th>
+                  <th>Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="playersTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section id="tab-settings" class="tab-panel">
+        <article class="card">
+          <h2>App-Settings</h2>
+          <form id="settingsForm" class="form-grid">
+            <label>
+              Club Name
+              <input id="clubName" name="clubName" maxlength="120" />
+            </label>
+            <label>
+              Saison
+              <input id="season" name="season" maxlength="30" />
+            </label>
+            <label>
+              Notiz
+              <textarea id="note" name="note" rows="4" maxlength="400"></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">Settings speichern</button>
+          </form>
+        </article>
+      </section>
+
+      <p id="statusBar" class="status" role="status" aria-live="polite"></p>
+    </main>
+
+    <script src="./renderer.js"></script>
+  </body>
+</html>
