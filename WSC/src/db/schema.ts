@@ -1,0 +1,99 @@
+export const SQL_SCHEMA = `
+-- Clubs (multi-tenant support)
+CREATE TABLE IF NOT EXISTS clubs (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  createdAt TEXT NOT NULL,
+  accountBalance REAL DEFAULT 0
+);
+
+-- Players (all player attributes)
+CREATE TABLE IF NOT EXISTS players (
+  id TEXT PRIMARY KEY,
+  clubId TEXT NOT NULL,
+  firstName TEXT NOT NULL,
+  lastName TEXT NOT NULL,
+  birthDate TEXT NOT NULL,
+  marketValue REAL NOT NULL,
+  purchaseDate TEXT NOT NULL,
+  wasUnemployed INTEGER NOT NULL,
+  purchasePrice REAL NOT NULL,
+  sellPrice REAL,
+  mainPosition1 TEXT NOT NULL,
+  mainPosition2 TEXT,
+  sidePosition1 TEXT,
+  sidePosition2 TEXT,
+  createdAt TEXT NOT NULL,
+  deletedAt TEXT,
+  assignedTeam TEXT DEFAULT 'youth',
+  FOREIGN KEY (clubId) REFERENCES clubs(id)
+);
+
+-- Seasons (with 6-month cycles: 1.1 and 1.7)
+CREATE TABLE IF NOT EXISTS seasons (
+  id TEXT PRIMARY KEY,
+  clubId TEXT NOT NULL,
+  name TEXT NOT NULL,
+  startDate TEXT NOT NULL,
+  endDate TEXT NOT NULL,
+  createdAt TEXT NOT NULL,
+  FOREIGN KEY (clubId) REFERENCES clubs(id)
+);
+
+-- Games (match records)
+CREATE TABLE IF NOT EXISTS games (
+  id TEXT PRIMARY KEY,
+  clubId TEXT NOT NULL,
+  seasonId TEXT NOT NULL,
+  gameDate TEXT NOT NULL,
+  gameType TEXT NOT NULL,
+  createdAt TEXT NOT NULL,
+  FOREIGN KEY (clubId) REFERENCES clubs(id),
+  FOREIGN KEY (seasonId) REFERENCES seasons(id)
+);
+
+-- GameStats (per-player game performance)
+CREATE TABLE IF NOT EXISTS gameStats (
+  id TEXT PRIMARY KEY,
+  playerId TEXT NOT NULL,
+  gameId TEXT NOT NULL,
+  rating REAL,
+  goals INTEGER,
+  assists INTEGER,
+  substitutionIn INTEGER,
+  substitutionOut INTEGER,
+  createdAt TEXT NOT NULL,
+  FOREIGN KEY (playerId) REFERENCES players(id),
+  FOREIGN KEY (gameId) REFERENCES games(id)
+);
+
+-- Transfers (buy/sell history)
+CREATE TABLE IF NOT EXISTS transfers (
+  id TEXT PRIMARY KEY,
+  playerId TEXT NOT NULL,
+  clubId TEXT NOT NULL,
+  transferType TEXT NOT NULL,
+  price REAL NOT NULL,
+  transferDate TEXT NOT NULL,
+  createdAt TEXT NOT NULL,
+  FOREIGN KEY (playerId) REFERENCES players(id),
+  FOREIGN KEY (clubId) REFERENCES clubs(id)
+);
+
+-- Settings (app-level config per club)
+CREATE TABLE IF NOT EXISTS settings (
+  id TEXT PRIMARY KEY,
+  clubId TEXT NOT NULL UNIQUE,
+  currentSeasonId TEXT,
+  note TEXT,
+  createdAt TEXT NOT NULL,
+  FOREIGN KEY (clubId) REFERENCES clubs(id),
+  FOREIGN KEY (currentSeasonId) REFERENCES seasons(id)
+);
+
+-- Indexes for performance
+CREATE INDEX IF NOT EXISTS idx_players_clubId ON players(clubId);
+CREATE INDEX IF NOT EXISTS idx_players_deletedAt ON players(deletedAt);
+CREATE INDEX IF NOT EXISTS idx_gameStats_playerId ON gameStats(playerId);
+CREATE INDEX IF NOT EXISTS idx_gameStats_gameId ON gameStats(gameId);
+`;

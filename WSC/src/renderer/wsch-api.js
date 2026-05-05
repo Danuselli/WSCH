@@ -1,0 +1,72 @@
+// Browser-compatible API client - replaces Electron preload
+const wsch = {};
+
+// Helper to make HTTP API calls
+async function apiCall(channel, ...args) {
+  try {
+    const response = await fetch(`/api/ipc/${channel}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(args)
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    if (data.error) throw new Error(data.error);
+    return data.result;
+  } catch (error) {
+    console.error(`[${channel}] Error:`, error.message);
+    throw error;
+  }
+}
+
+// App
+wsch.getInfo = () => apiCall("app:get-info");
+
+// Clubs
+wsch.getAllClubs = () => apiCall("clubs:get-all");
+wsch.createClub = (payload) => apiCall("clubs:create", payload);
+wsch.getClubById = (clubId) => apiCall("clubs:get-by-id", clubId);
+wsch.updateClubBalance = (payload) => apiCall("clubs:update-balance", payload);
+wsch.updateClubName = (payload) => apiCall("clubs:update-name", payload);
+
+// Players
+wsch.createPlayer = (payload) => apiCall("players:create", payload);
+wsch.getPlayersByClub = (clubId) => apiCall("players:get-by-club", clubId);
+wsch.getFirstTeam = (clubId) => apiCall("players:get-first-team", clubId);
+wsch.getYouthTeam = (clubId) => apiCall("players:get-youth", clubId);
+wsch.sellPlayer = (payload) => apiCall("players:sell", payload);
+wsch.deletePlayer = (playerId) => apiCall("players:delete", playerId);
+wsch.getPlayerById = (playerId) => apiCall("players:get-by-id", playerId);
+wsch.updatePlayerPositions = (payload) => apiCall("players:update-positions", payload);
+wsch.updatePlayerMarketValue = (payload) => apiCall("players:update-market-value", payload);
+wsch.promotePlayerToFirstTeam = (payload) => apiCall("players:promote-to-first-team", payload);
+wsch.demotePlayerToYouth = (payload) => apiCall("players:demote-to-youth", payload);
+
+// Seasons
+wsch.getOrCreateSeason = (clubId) => apiCall("seasons:get-or-create", clubId);
+wsch.getSeasonsByClub = (clubId) => apiCall("seasons:get-by-club", clubId);
+wsch.getNextSeasons = (clubId, count) => apiCall("seasons:get-next", clubId, count);
+
+// Games
+wsch.createGame = (payload) => apiCall("games:create", payload);
+wsch.getGamesBySeason = (seasonId) => apiCall("games:get-by-season", seasonId);
+
+// Game Stats
+wsch.addGameStat = (payload) => apiCall("game-stats:add", payload);
+wsch.getGameStatsByGame = (gameId) => apiCall("game-stats:get-by-game", gameId);
+wsch.getGameStatsByPlayer = (playerId) => apiCall("game-stats:get-by-player", playerId);
+
+// Analytics
+wsch.getPromotionEligible = (clubId) => apiCall("analytics:promotion-eligible", clubId);
+wsch.getPromotionProjection = (clubId) => apiCall("analytics:promotion-projection", clubId);
+wsch.getFinancialSummary = (clubId) => apiCall("analytics:financial-summary", clubId);
+wsch.getAccountProjection = (payload) => apiCall("analytics:account-projection", payload);
+wsch.getPlayerStats = (playerId) => apiCall("analytics:player-stats", playerId);
+
+// Expose globally for renderer
+window.wsch = wsch;
+console.log("✓ WSCH API loaded");

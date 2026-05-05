@@ -1,49 +1,47 @@
 import { contextBridge, ipcRenderer } from "electron";
 
-type AppInfo = {
-  name: string;
-  version: string;
-  platform: string;
-};
-
-type Team = {
-  id: string;
-  name: string;
-  coach: string;
-  createdAt: string;
-};
-
-type Player = {
-  id: string;
-  firstName: string;
-  lastName: string;
-  position: string;
-  teamId: string | null;
-  rating: number;
-  createdAt: string;
-};
-
-type Settings = {
-  clubName: string;
-  season: string;
-  note: string;
-};
-
-type AppData = {
-  teams: Team[];
-  players: Player[];
-  settings: Settings;
-};
-
 contextBridge.exposeInMainWorld("wsch", {
-  getInfo: (): Promise<AppInfo> => ipcRenderer.invoke("app:get-info"),
-  getData: (): Promise<AppData> => ipcRenderer.invoke("data:get"),
-  createTeam: (payload: { name: string; coach: string }): Promise<Team> => ipcRenderer.invoke("teams:create", payload),
-  deleteTeam: (teamId: string): Promise<AppData> => ipcRenderer.invoke("teams:delete", teamId),
-  createPlayer: (payload: { firstName: string; lastName: string; position: string; teamId: string | null; rating: number }): Promise<Player> =>
-    ipcRenderer.invoke("players:create", payload),
-  updatePlayerTeam: (payload: { playerId: string; teamId: string | null }): Promise<AppData> =>
-    ipcRenderer.invoke("players:update-team", payload),
-  deletePlayer: (playerId: string): Promise<AppData> => ipcRenderer.invoke("players:delete", playerId),
-  updateSettings: (payload: Partial<Settings>): Promise<Settings> => ipcRenderer.invoke("settings:update", payload)
+  // App
+  getInfo: () => ipcRenderer.invoke("app:get-info"),
+
+  // Clubs
+  getAllClubs: () => ipcRenderer.invoke("clubs:get-all"),
+  createClub: (payload: { name: string }) => ipcRenderer.invoke("clubs:create", payload),
+  getClubById: (clubId: string) => ipcRenderer.invoke("clubs:get-by-id", clubId),
+  updateClubBalance: (payload: { amount: number; clubId: string }) => ipcRenderer.invoke("clubs:update-balance", payload),
+  updateClubName: (payload: { name: string; clubId: string }) => ipcRenderer.invoke("clubs:update-name", payload),
+
+  // Players
+  createPlayer: (payload: any) => ipcRenderer.invoke("players:create", payload),
+  getPlayersByClub: (clubId: string) => ipcRenderer.invoke("players:get-by-club", clubId),
+  getFirstTeam: (clubId: string) => ipcRenderer.invoke("players:get-first-team", clubId),
+  getYouthTeam: (clubId: string) => ipcRenderer.invoke("players:get-youth", clubId),
+  sellPlayer: (payload: { playerId: string; sellPrice: number; clubId: string }) => ipcRenderer.invoke("players:sell", payload),
+  deletePlayer: (playerId: string) => ipcRenderer.invoke("players:delete", playerId),
+  getPlayerById: (playerId: string) => ipcRenderer.invoke("players:get-by-id", playerId),
+  updatePlayerPositions: (payload: any) => ipcRenderer.invoke("players:update-positions", payload),
+  updatePlayerMarketValue: (payload: { playerId: string; newMarketValue: number }) => ipcRenderer.invoke("players:update-market-value", payload),
+  promotePlayerToFirstTeam: (payload: { playerId: string }) => ipcRenderer.invoke("players:promote-to-first-team", payload),
+  demotePlayerToYouth: (payload: { playerId: string }) => ipcRenderer.invoke("players:demote-to-youth", payload),
+
+  // Seasons
+  getOrCreateSeason: (clubId: string) => ipcRenderer.invoke("seasons:get-or-create", clubId),
+  getSeasonsByClub: (clubId: string) => ipcRenderer.invoke("seasons:get-by-club", clubId),
+  getNextSeasons: (clubId: string, count: number) => ipcRenderer.invoke("seasons:get-next", clubId, count),
+
+  // Games
+  createGame: (payload: any) => ipcRenderer.invoke("games:create", payload),
+  getGamesBySeason: (seasonId: string) => ipcRenderer.invoke("games:get-by-season", seasonId),
+
+  // Game Stats
+  addGameStat: (payload: any) => ipcRenderer.invoke("game-stats:add", payload),
+  getGameStatsByGame: (gameId: string) => ipcRenderer.invoke("game-stats:get-by-game", gameId),
+  getGameStatsByPlayer: (playerId: string) => ipcRenderer.invoke("game-stats:get-by-player", playerId),
+
+  // Analytics
+  getPromotionEligible: (clubId: string) => ipcRenderer.invoke("analytics:promotion-eligible", clubId),
+  getPromotionProjection: (clubId: string) => ipcRenderer.invoke("analytics:promotion-projection", clubId),
+  getFinancialSummary: (clubId: string) => ipcRenderer.invoke("analytics:financial-summary", clubId),
+  getAccountProjection: (payload: any) => ipcRenderer.invoke("analytics:account-projection", payload),
+  getPlayerStats: (playerId: string) => ipcRenderer.invoke("analytics:player-stats", playerId),
 });

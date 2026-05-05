@@ -1,57 +1,180 @@
 export {};
 
-type AppInfo = {
-  name: string;
-  version: string;
-  platform: string;
-};
-
-type Team = {
+type Club = {
   id: string;
   name: string;
-  coach: string;
+  accountBalance: number;
   createdAt: string;
 };
 
 type Player = {
   id: string;
+  clubId: string;
   firstName: string;
   lastName: string;
-  position: string;
-  teamId: string | null;
-  rating: number;
+  birthDate: string;
+  marketValue: number;
+  purchaseDate: string;
+  wasUnemployed: number;
+  purchasePrice: number;
+  sellPrice: number | null;
+  mainPosition1: string;
+  mainPosition2: string | null;
+  sidePosition1: string | null;
+  sidePosition2: string | null;
+  createdAt: string;
+  deletedAt: string | null;
+  age?: number;
+  positions?: string[];
+};
+
+type Season = {
+  id: string;
+  clubId: string;
+  name: string;
+  startDate: string;
+  endDate: string;
   createdAt: string;
 };
 
-type Settings = {
-  clubName: string;
-  season: string;
-  note: string;
+type Game = {
+  id: string;
+  clubId: string;
+  seasonId: string;
+  gameDate: string;
+  gameType: string;
+  createdAt: string;
 };
 
-type AppData = {
-  teams: Team[];
-  players: Player[];
-  settings: Settings;
+type GameStat = {
+  id: string;
+  playerId: string;
+  gameId: string;
+  rating: number | null;
+  goals: number;
+  assists: number;
+  substitutionIn: number | null;
+  substitutionOut: number | null;
+  createdAt: string;
+};
+
+type PromotionCandidate = {
+  playerId: string;
+  firstName: string;
+  lastName: string;
+  monthsAtClub: number;
+  marketValue: number;
+  age: number;
+};
+
+type ProjectionData = {
+  season: string;
+  promotions: {
+    playerId: string;
+    firstName: string;
+    lastName: string;
+    age: number;
+  }[];
+};
+
+type FinancialRecord = {
+  transferDate: string;
+  playerName: string;
+  transferType: string;
+  price: number;
+  balance: number;
 };
 
 declare global {
   interface Window {
     wsch?: {
-      getInfo: () => Promise<AppInfo>;
-      getData: () => Promise<AppData>;
-      createTeam: (payload: { name: string; coach: string }) => Promise<Team>;
-      deleteTeam: (teamId: string) => Promise<AppData>;
+      // App
+      getInfo: () => Promise<{ name: string; version: string; platform: string }>;
+
+      // Clubs
+      getAllClubs: () => Promise<Club[]>;
+      createClub: (payload: { name: string }) => Promise<Club>;
+      getClubById: (clubId: string) => Promise<Club | null>;
+      updateClubBalance: (payload: { clubId: string; amount: number }) => Promise<{ accountBalance: number }>;
+
+      // Players
       createPlayer: (payload: {
+        clubId: string;
         firstName: string;
         lastName: string;
-        position: string;
-        teamId: string | null;
-        rating: number;
-      }) => Promise<Player>;
-      updatePlayerTeam: (payload: { playerId: string; teamId: string | null }) => Promise<AppData>;
-      deletePlayer: (playerId: string) => Promise<AppData>;
-      updateSettings: (payload: Partial<Settings>) => Promise<Settings>;
+        birthDate: string;
+        marketValue: number;
+        purchaseDate: string;
+        wasUnemployed: boolean;
+        purchasePrice: number;
+        mainPosition1: string;
+        mainPosition2?: string;
+        sidePosition1?: string;
+        sidePosition2?: string;
+      }) => Promise<Player & { age: number; positions: string[] }>;
+      getPlayersByClub: (clubId: string) => Promise<(Player & { age: number; positions: string[] })[]>;
+      getFirstTeam: (clubId: string) => Promise<(Player & { age: number; positions: string[] })[]>;
+      getYouthTeam: (clubId: string) => Promise<(Player & { age: number; positions: string[] })[]>;
+      sellPlayer: (payload: { playerId: string; sellPrice: number; clubId: string }) => Promise<void>;
+      deletePlayer: (playerId: string) => Promise<void>;
+      getPlayerById: (playerId: string) => Promise<(Player & { age: number; positions: string[] }) | null>;
+      updatePlayerPositions: (payload: {
+        playerId: string;
+        mainPosition1: string;
+        mainPosition2?: string | null;
+        sidePosition1?: string | null;
+        sidePosition2?: string | null;
+      }) => Promise<Player & { age: number; positions: string[] }>;
+      updatePlayerMarketValue: (payload: {
+        playerId: string;
+        newMarketValue: number;
+      }) => Promise<Player & { age: number; positions: string[] }>;
+
+      // Seasons
+      getOrCreateSeason: (clubId: string) => Promise<Season>;
+      getSeasonsByClub: (clubId: string) => Promise<Season[]>;
+      getNextSeasons: (clubId: string, count: number) => Promise<Season[]>;
+
+      // Games
+      createGame: (payload: {
+        clubId: string;
+        seasonId: string;
+        gameDate: string;
+        gameType: string;
+      }) => Promise<Game>;
+      getGamesBySeason: (seasonId: string) => Promise<Game[]>;
+
+      // Game Stats
+      addGameStat: (payload: {
+        playerId: string;
+        gameId: string;
+        rating: number | null;
+        goals: number;
+        assists: number;
+        substitutionIn: number | null;
+        substitutionOut: number | null;
+      }) => Promise<GameStat>;
+      getGameStatsByGame: (gameId: string) => Promise<GameStat[]>;
+      getGameStatsByPlayer: (playerId: string) => Promise<GameStat[]>;
+
+      // Analytics
+      getPromotionEligible: (clubId: string) => Promise<PromotionCandidate[]>;
+      getPromotionProjection: (clubId: string) => Promise<ProjectionData[]>;
+      getFinancialSummary: (clubId: string) => Promise<FinancialRecord[]>;
+      getAccountProjection: (payload: {
+        clubId: string;
+        currentBalance: number;
+        homeGameRevenue: number;
+        awayGameRevenue: number;
+        targetBalance: number;
+      }) => Promise<{ daysUntilTarget: number; weeksUntilTarget: number; message: string }>;
+      getPlayerStats: (playerId: string) => Promise<{
+        games: number;
+        gamesWithGoals: number;
+        totalGoals: number;
+        totalAssists: number;
+        avgRating: number;
+      }>;
     };
   }
 }

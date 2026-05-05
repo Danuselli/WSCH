@@ -1,143 +1,276 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="de">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>WSCH Desktop</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <title>WSCH Football Manager</title>
+    <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main class="shell">
+    <div class="app-container">
       <header class="app-header">
-        <div>
-          <h1>WSCH Desktop</h1>
-          <p class="subtitle">Testbares MVP mit lokalen Daten</p>
+        <div class="header-content">
+          <h1>WSCH Football Manager</h1>
+          <div class="club-selector">
+            <label for="club-select">Verein:</label>
+            <select id="club-select"></select>
+            <button id="club-create-btn" class="btn-small">+ Neuer Verein</button>
+          </div>
         </div>
-        <div id="appMeta" class="meta-chip">Lade App-Info...</div>
       </header>
 
-      <nav class="tabs" aria-label="Navigation">
-        <button class="tab is-active" data-tab="dashboard">Dashboard</button>
-        <button class="tab" data-tab="teams">Teams</button>
-        <button class="tab" data-tab="players">Spieler</button>
-        <button class="tab" data-tab="settings">Settings</button>
+      <nav class="tabs-nav">
+        <button class="tab-btn is-active" data-tab="config">Konfiguration</button>
+        <button class="tab-btn" data-tab="add-player">Spieler hinzufügen</button>
+        <button class="tab-btn" data-tab="first-team">Erste Mannschaft</button>
+        <button class="tab-btn" data-tab="youth-team">Jugendmannschaft</button>
+        <button class="tab-btn" data-tab="promotion">Ausberufung</button>
+        <button class="tab-btn" data-tab="projection-1">Nächste Saison</button>
+        <button class="tab-btn" data-tab="projection-2">Saison +2</button>
+        <button class="tab-btn" data-tab="projection-3">Saison +3</button>
+        <button class="tab-btn" data-tab="projection-4">Saison +4</button>
+        <button class="tab-btn" data-tab="financial">Gewinn/Verlust</button>
+        <button class="tab-btn" data-tab="projection-account">Kontoprognose</button>
       </nav>
 
-      <section id="tab-dashboard" class="tab-panel is-active">
-        <div class="grid stats-grid">
-          <article class="card stat-card">
-            <h2>Teams</h2>
-            <p id="metricTeams" class="metric">0</p>
-          </article>
-          <article class="card stat-card">
-            <h2>Spieler</h2>
-            <p id="metricPlayers" class="metric">0</p>
-          </article>
-          <article class="card stat-card">
-            <h2>Durchschnitt Rating</h2>
-            <p id="metricRating" class="metric">0</p>
-          </article>
-        </div>
+      <main class="tabs-content">
+        <!-- CONFIG TAB -->
+        <section class="tab-section is-active" id="config">
+          <h2>Konfiguration</h2>
+          <div class="form-group">
+            <label>Vereinsname:</label>
+            <input type="text" id="club-name-input" placeholder="Vereinsname" />
+          </div>
+          <div class="form-group">
+            <label>Kontostand (€):</label>
+            <input type="number" id="account-balance-input" placeholder="0" />
+          </div>
+          <div class="form-group">
+            <label>Notizen:</label>
+            <textarea id="club-notes-input" placeholder="Notizen zum Verein"></textarea>
+          </div>
+          <button class="btn-primary" id="save-settings-btn">Einstellungen speichern</button>
+          <div id="config-info" class="info-box"></div>
+        </section>
 
-        <article class="card">
-          <h2>Letzte Spieler</h2>
-          <ul id="recentPlayers" class="list"></ul>
-        </article>
-      </section>
+        <!-- ADD PLAYER TAB -->
+        <section class="tab-section" id="add-player">
+          <h2>Spieler hinzufügen</h2>
+          <div class="form-card">
+            <h3>Neuer Spieler</h3>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Vorname:</label>
+                <input type="text" id="player-first-name" placeholder="Vorname" />
+              </div>
+              <div class="form-group">
+                <label>Nachname:</label>
+                <input type="text" id="player-last-name" placeholder="Nachname" />
+              </div>
+              <div class="form-group">
+                <label>Geburtsdatum:</label>
+                <input type="date" id="player-birth-date" />
+              </div>
+              <div class="form-group">
+                <label>Kaufdatum:</label>
+                <input type="date" id="player-purchase-date" />
+              </div>
+              <div class="form-group">
+                <label>Marktwert (€):</label>
+                <input type="number" id="player-market-value" placeholder="0" />
+              </div>
+              <div class="form-group">
+                <label>Einkaufswert (€):</label>
+                <input type="number" id="player-purchase-price" placeholder="0" />
+              </div>
+              <div class="form-group">
+                <label>Hauptposition 1:</label>
+                <select id="player-main-pos-1"></select>
+              </div>
+              <div class="form-group">
+                <label>Hauptposition 2 (optional):</label>
+                <select id="player-main-pos-2"></select>
+              </div>
+              <div class="form-group">
+                <label>Nebenposition 1 (optional):</label>
+                <select id="player-side-pos-1"></select>
+              </div>
+              <div class="form-group">
+                <label>Nebenposition 2 (optional):</label>
+                <select id="player-side-pos-2"></select>
+              </div>
+              <div class="form-group checkbox">
+                <input type="checkbox" id="player-was-unemployed" />
+                <label for="player-was-unemployed">War arbeitslos</label>
+              </div>
+            </div>
+            <button class="btn-primary" id="add-player-btn">Spieler hinzufügen</button>
+          </div>
 
-      <section id="tab-teams" class="tab-panel">
-        <article class="card">
-          <h2>Team anlegen</h2>
-          <form id="teamForm" class="form-grid">
-            <label>
-              Teamname
-              <input id="teamName" name="name" required maxlength="80" />
-            </label>
-            <label>
-              Trainer
-              <input id="teamCoach" name="coach" maxlength="80" />
-            </label>
-            <button type="submit" class="btn btn-primary">Team speichern</button>
-          </form>
-        </article>
-
-        <article class="card">
-          <h2>Teamliste</h2>
-          <ul id="teamList" class="list"></ul>
-        </article>
-      </section>
-
-      <section id="tab-players" class="tab-panel">
-        <article class="card">
-          <h2>Spieler anlegen</h2>
-          <form id="playerForm" class="form-grid form-grid-two">
-            <label>
-              Vorname
-              <input name="firstName" required maxlength="80" />
-            </label>
-            <label>
-              Nachname
-              <input name="lastName" required maxlength="80" />
-            </label>
-            <label>
-              Position
-              <input name="position" required maxlength="50" />
-            </label>
-            <label>
-              Team
-              <select id="playerTeam" name="teamId"></select>
-            </label>
-            <label>
-              Rating (1-100)
-              <input name="rating" type="number" min="1" max="100" value="50" required />
-            </label>
-            <button type="submit" class="btn btn-primary">Spieler speichern</button>
-          </form>
-        </article>
-
-        <article class="card">
-          <h2>Spielerliste</h2>
-          <div class="table-wrap">
-            <table>
+          <div class="players-list">
+            <h3>Spielerliste</h3>
+            <table class="players-table">
               <thead>
                 <tr>
                   <th>Name</th>
-                  <th>Position</th>
-                  <th>Team</th>
-                  <th>Rating</th>
-                  <th>Aktion</th>
+                  <th>Alter</th>
+                  <th>Positionen</th>
+                  <th>Marktwert</th>
+                  <th>Aktionen</th>
                 </tr>
               </thead>
-              <tbody id="playersTableBody"></tbody>
+              <tbody id="all-players-list"></tbody>
             </table>
           </div>
-        </article>
-      </section>
+        </section>
 
-      <section id="tab-settings" class="tab-panel">
-        <article class="card">
-          <h2>App-Settings</h2>
-          <form id="settingsForm" class="form-grid">
-            <label>
-              Club Name
-              <input id="clubName" name="clubName" maxlength="120" />
-            </label>
-            <label>
-              Saison
-              <input id="season" name="season" maxlength="30" />
-            </label>
-            <label>
-              Notiz
-              <textarea id="note" name="note" rows="4" maxlength="400"></textarea>
-            </label>
-            <button type="submit" class="btn btn-primary">Settings speichern</button>
-          </form>
-        </article>
-      </section>
+        <!-- FIRST TEAM TAB -->
+        <section class="tab-section" id="first-team">
+          <h2>Erste Mannschaft</h2>
+          <div class="team-list">
+            <table class="team-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Alter</th>
+                  <th>Positionen</th>
+                  <th>Marktwert</th>
+                  <th>Aktionen</th>
+                </tr>
+              </thead>
+              <tbody id="first-team-list"></tbody>
+            </table>
+          </div>
+        </section>
 
-      <p id="statusBar" class="status" role="status" aria-live="polite"></p>
-    </main>
+        <!-- YOUTH TEAM TAB -->
+        <section class="tab-section" id="youth-team">
+          <h2>Jugendmannschaft</h2>
+          <div class="team-list">
+            <table class="team-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Alter</th>
+                  <th>Positionen</th>
+                  <th>Marktwert</th>
+                  <th>Aktionen</th>
+                </tr>
+              </thead>
+              <tbody id="youth-team-list"></tbody>
+            </table>
+          </div>
+        </section>
 
-    <script src="./renderer.js"></script>
+        <!-- PROMOTION TAB -->
+        <section class="tab-section" id="promotion">
+          <h2>Ausberufung</h2>
+          <p class="info">Spieler die noch nie arbeitslos waren, länger als 6 Monate beim Verein sind und unter 2Mio Marktwert haben.</p>
+          <div class="promotion-list" id="promotion-candidates"></div>
+        </section>
+
+        <!-- PROJECTION TABS -->
+        <section class="tab-section" id="projection-1">
+          <h2>Nächste Saison - Aufstieg zur Ersten Mannschaft</h2>
+          <div class="projection-content" id="projection-1-content"></div>
+        </section>
+
+        <section class="tab-section" id="projection-2">
+          <h2>Saison +2 - Aufstieg zur Ersten Mannschaft</h2>
+          <div class="projection-content" id="projection-2-content"></div>
+        </section>
+
+        <section class="tab-section" id="projection-3">
+          <h2>Saison +3 - Aufstieg zur Ersten Mannschaft</h2>
+          <div class="projection-content" id="projection-3-content"></div>
+        </section>
+
+        <section class="tab-section" id="projection-4">
+          <h2>Saison +4 - Aufstieg zur Ersten Mannschaft</h2>
+          <div class="projection-content" id="projection-4-content"></div>
+        </section>
+
+        <!-- FINANCIAL TAB -->
+        <section class="tab-section" id="financial">
+          <h2>Gewinn/Verlust Übersicht</h2>
+          <div class="financial-summary">
+            <div class="summary-stats" id="financial-stats"></div>
+            <table class="financial-table">
+              <thead>
+                <tr>
+                  <th>Datum</th>
+                  <th>Spieler</th>
+                  <th>Typ</th>
+                  <th>Betrag (€)</th>
+                  <th>Bilanz (€)</th>
+                </tr>
+              </thead>
+              <tbody id="financial-list"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ACCOUNT PROJECTION TAB -->
+        <section class="tab-section" id="projection-account">
+          <h2>Kontoprognose</h2>
+          <div class="projection-form">
+            <div class="form-group">
+              <label>Aktueller Kontostand (€):</label>
+              <input type="number" id="proj-current-balance" placeholder="0" />
+            </div>
+            <div class="form-group">
+              <label>Heim-Spieleinnahmen pro Spiel (€):</label>
+              <input type="number" id="proj-home-revenue" placeholder="0" />
+            </div>
+            <div class="form-group">
+              <label>Auswärts-Spieleinnahmen pro Spiel (€):</label>
+              <input type="number" id="proj-away-revenue" placeholder="0" />
+            </div>
+            <div class="form-group">
+              <label>Zielkontostand (€):</label>
+              <input type="number" id="proj-target-balance" placeholder="0" />
+            </div>
+            <button class="btn-primary" id="calc-projection-btn">Prognose berechnen</button>
+          </div>
+          <div id="projection-result" class="result-box"></div>
+        </section>
+      </main>
+
+      <footer class="app-footer">
+        <div id="status" class="status-bar"></div>
+      </footer>
+    </div>
+
+    <!-- MODALS -->
+    <div class="modal" id="player-modal" style="display: none">
+      <div class="modal-content">
+        <span class="modal-close">&times;</span>
+        <h3 id="modal-title">Spieler bearbeiten</h3>
+        <div class="modal-body" id="modal-body"></div>
+        <div class="modal-actions">
+          <button class="btn-primary" id="modal-save-btn">Speichern</button>
+          <button class="btn-secondary" id="modal-cancel-btn">Abbrechen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- NEW CLUB MODAL -->
+    <div class="modal" id="club-modal" style="display: none">
+      <div class="modal-content">
+        <span class="modal-close">&times;</span>
+        <h3>Neuer Verein</h3>
+        <div class="form-group">
+          <label>Vereinsname:</label>
+          <input type="text" id="new-club-name" placeholder="Vereinsname" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn-primary" id="create-club-btn">Erstellen</button>
+          <button class="btn-secondary" id="cancel-club-btn">Abbrechen</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="wsch-api.js"></script>
+    <script src="renderer.js"></script>
   </body>
 </html>
