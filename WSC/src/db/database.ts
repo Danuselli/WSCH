@@ -240,11 +240,17 @@ class MemoryDatabase {
 
           if (sqlLower.includes("> 22")) {
             result = result.filter((p) => {
+              // Explicit promotion overrides natural classification
+              if (p.assignedTeam === "first") return true;
+              if (p.assignedTeam === "youth") return false;
               const age = calculateAge(p.birthDate);
               return age > 22 || p.marketValue >= 5000000;
             });
           } else if (sqlLower.includes("<= 22")) {
             result = result.filter((p) => {
+              // Explicit demotion overrides natural classification
+              if (p.assignedTeam === "youth") return true;
+              if (p.assignedTeam === "first") return false;
               const age = calculateAge(p.birthDate);
               return age <= 22 && p.marketValue < 5000000;
             });

@@ -121,8 +121,8 @@ function groupPlayersByPosition(players, formationKey) {
   return result;
 }
 
-/** Build horizontal pitch HTML: TW left, columns left→right */
-function buildFormationHTML(groups, formationKey, teamLabel) {
+/** Build horizontal pitch HTML: TW left, columns left→right. teamType: "first" | "youth" */
+function buildFormationHTML(groups, formationKey, teamLabel, teamType) {
   if (!groups || groups.length === 0) {
     return `<div class="formation-empty">Keine Spieler für ${teamLabel}</div>`;
   }
@@ -141,7 +141,15 @@ function buildFormationHTML(groups, formationKey, teamLabel) {
 
       if (group && group.players && group.players.length > 0) {
         for (const p of group.players) {
+          let actionBtn = "";
+          if (teamType === "youth") {
+            actionBtn = `<button class="fp-action fp-promote" onclick="event.stopPropagation();promotePlayer('${p.id}')" title="In Erste Mannschaft befördern">↑</button>`;
+          } else if (teamType === "first") {
+            actionBtn = `<button class="fp-action fp-demote" onclick="event.stopPropagation();demotePlayer('${p.id}')" title="In Jugendmannschaft verschieben">↓</button>`;
+          }
+
           html += `<div class="formation-player-h" title="${p.firstName} ${p.lastName} — ${formatCurrency(p.marketValue)}">
+            ${actionBtn}
             <span class="fp-name">${p.firstName} ${p.lastName}</span>
             <span class="fp-value">${formatCurrency(p.marketValue)}</span></div>`;
         }
@@ -451,6 +459,49 @@ async function sellPlayer(playerId) {
   }
 }
 
+function canBePromoted(player) {
+  if (!player) return { ok: false, reason: "Spieler nicht gefunden." };
+  // Player must not have been unemployed
+  if (player.wasUnemployed) return { ok: false, reason: "War arbeitslos – keine Beförderung möglich." };
+  // Must be at club at least 6 months
+  const purchaseDate = new Date(player.purchaseDate);
+  const monthsAtClub = (new Date() - purchaseDate) / (1000 * 60 * 60 * 24 * 30);
+  if (monthsAtClub < 6) return { ok: false, reason: `Erst ${Math.floor(monthsAtClub)} Monate im Verein – 6 Monate nötig.` };
+  // Market value must be under 2M
+  if (player.marketValue >= 2000000) return { ok: false, reason: `Marktwert ${formatCurrency(player.marketValue)} ≥ 2 Mio. – kommt automatisch.` };
+  return { ok: true, reason: "" };
+}
+
+async function promotePlayer(playerId) {
+  const player = state.players.find(p => p.id === playerId);
+  const check = canBePromoted(player);
+  if (!check.ok) {
+    setStatus(`Beförderung verweigert: ${check.reason}`, "error");
+    return;
+  }
+  try {
+    await window.wsch.promotePlayerToFirstTeam({ playerId });
+    await loadClubData();
+    renderAllTabs();
+    setStatus(`${player.firstName} ${player.lastName} in Erste Mannschaft befördert.`, "success");
+  } catch (error) {
+    setStatus(`Fehler: ${error.message}`, "error");
+  }
+}
+
+async function demotePlayer(playerId) {
+  const player = state.players.find(p => p.id === playerId);
+  if (!player) return;
+  try {
+    await window.wsch.demotePlayerToYouth({ playerId });
+    await loadClubData();
+    renderAllTabs();
+    setStatus(`${player.firstName} ${player.lastName} in Jugendmannschaft verschoben.`, "success");
+  } catch (error) {
+    setStatus(`Fehler: ${error.message}`, "error");
+  }
+}
+
 async function editPlayerModal(playerId) {
   const player = await window.wsch.getPlayerById(playerId);
   if (!player) return;
@@ -573,7 +624,7 @@ async function renderFirstTeam() {
     const groups = groupPlayersByPosition(players, state.formationFirstTeam);
     container.innerHTML =
       buildFormationSelector("first", state.formationFirstTeam) +
-      buildFormationHTML(groups, state.formationFirstTeam, "Erste Mannschaft");
+      buildFormationHTML(groups, state.formationFirstTeam, "Erste Mannschaft", "first");
   } catch (error) {
     container.innerHTML = `<div class="formation-empty">Fehler: ${error.message}</div>`;
   }
@@ -590,7 +641,7 @@ async function renderYouthTeam() {
     const groups = groupPlayersByPosition(players, state.formationYouthTeam);
     container.innerHTML =
       buildFormationSelector("youth", state.formationYouthTeam) +
-      buildFormationHTML(groups, state.formationYouthTeam, "Jugendmannschaft");
+      buildFormationHTML(groups, state.formationYouthTeam, "Jugendmannschaft", "youth");
   } catch (error) {
     container.innerHTML = `<div class="formation-empty">Fehler: ${error.message}</div>`;
   }
@@ -769,12 +820,12 @@ async function renderProjection(seasonIndex, containerId) {
       <div class="formation-dual">
         <div class="formation-col">
           <h4>Erste Mannschaft ${projection.promotions.length > 0 ? `<span class="promo-badge">+${projection.promotions.length} Aufsteiger</span>` : ""}</h4>
-          ${buildFormationHTML(firstGroups, state.formationProjection, "Erste Mannschaft")}
+          ${buildFormationHTML(firstGroups, state.formationProjection, "Erste Mannschaft", "")}
           ${promotedPlayers.length > 0 ? `<div class="promoted-list"><strong>Aufsteiger:</strong> ${promotedPlayers.map(p => `${p.firstName} ${p.lastName}`).join(", ")}</div>` : ""}
         </div>
         <div class="formation-col">
           <h4>Jugendmannschaft</h4>
-          ${buildFormationHTML(youthGroups, state.formationProjection, "Jugendmannschaft")}
+          ${buildFormationHTML(youthGroups, state.formationProjection, "Jugendmannschaft", "")}
         </div>
       </div>`;
   } catch (error) {
