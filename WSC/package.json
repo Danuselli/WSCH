@@ -8,6 +8,7 @@
     "build": "tsc && npm run copy:renderer",
     "copy:renderer": "node scripts/copy-renderer.mjs",
     "typecheck": "tsc --noEmit",
+    "electron": "electron .",
     "start": "npm run build && electron ."
   },
   "keywords": [],
