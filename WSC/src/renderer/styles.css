@@ -527,7 +527,7 @@ textarea:focus {
 }
 
 /* ============================================================================
-   FORMATION PITCH
+   FORMATION PITCH (horizontal: TW left → ST right)
    ============================================================================ */
 
 .formation-selector {
@@ -565,113 +565,135 @@ textarea:focus {
   font-style: italic;
 }
 
-.formation-pitch {
-  background: linear-gradient(180deg, #3a7d3a 0%, #2d6b2d 25%, #256025 50%, #2d6b2d 75%, #3a7d3a 100%);
+/* ── Horizontal Pitch ── */
+.formation-pitch-h {
+  background: linear-gradient(90deg, #2d6b2d 0%, #3a7d3a 25%, #3a7d3a 75%, #2d6b2d 100%);
   border-radius: 12px;
-  padding: 20px 12px;
-  min-height: 380px;
+  padding: 16px 8px;
   display: flex;
-  flex-direction: column;
-  justify-content: space-around;
-  gap: 8px;
+  gap: 0;
+  overflow-x: auto;
   border: 3px solid #fff;
   box-shadow: var(--shadow), inset 0 0 40px rgba(0,0,0,0.15);
+  min-height: 200px;
   position: relative;
 }
 
-.formation-pitch::before {
+/* Centre line */
+.formation-pitch-h::after {
   content: "";
   position: absolute;
+  top: 10%;
+  bottom: 10%;
   left: 50%;
-  top: 0;
-  bottom: 0;
   width: 2px;
   background: rgba(255,255,255,0.25);
-  transform: translateX(-50%);
 }
 
-.formation-pitch::after {
+/* Centre circle */
+.formation-pitch-h::before {
   content: "";
   position: absolute;
-  left: 10%;
-  right: 10%;
   top: 50%;
-  border-radius: 50%;
+  left: 50%;
+  width: 60px;
+  height: 60px;
   border: 2px solid rgba(255,255,255,0.25);
-  aspect-ratio: 1;
-  max-height: 100px;
-  transform: translateY(-50%);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
 }
 
-.formation-line {
+/* ── Columns (Tor, Abwehr, DM, ZM, OM, Sturm) ── */
+.fp-col {
+  flex: 1;
+  min-width: 100px;
   display: flex;
-  justify-content: space-around;
-  align-items: center;
-  padding: 4px 0;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 4px;
   position: relative;
   z-index: 1;
 }
 
-.formation-line.line-gk { justify-content: center; }
-.formation-line.line-def { margin-top: 4px; }
-.formation-line.line-att { margin-bottom: 4px; }
-
-.formation-player {
-  background: var(--surface);
-  border-radius: 8px;
-  padding: 6px 10px;
+.fp-col-label {
   text-align: center;
-  min-width: 100px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-  transition: transform 0.15s;
-  border: 2px solid transparent;
-}
-
-.formation-player:hover {
-  transform: translateY(-2px);
-  border-color: var(--accent);
-  box-shadow: 0 4px 14px rgba(0,0,0,0.3);
-}
-
-.formation-player.empty {
-  background: rgba(255,255,255,0.15);
-  border: 2px dashed rgba(255,255,255,0.3);
-  min-width: 80px;
-  opacity: 0.6;
-}
-
-.formation-player.empty .fp-name {
-  color: rgba(255,255,255,0.6);
-}
-
-.fp-name {
-  display: block;
+  font-size: 0.7rem;
   font-weight: 700;
-  font-size: 0.8rem;
-  color: var(--text);
-  line-height: 1.2;
+  color: rgba(255,255,255,0.7);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 110px;
 }
 
-.fp-pos {
-  display: block;
-  font-size: 0.65rem;
-  font-weight: 600;
-  color: var(--accent);
+/* ── Slot group (one position within a column) ── */
+.fp-slot-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  justify-content: center;
+  padding: 4px 2px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.06);
+}
+
+.fp-slot-label {
+  text-align: center;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: rgba(255,255,255,0.5);
   text-transform: uppercase;
 }
 
-.fp-value {
-  display: block;
-  font-size: 0.7rem;
-  color: var(--muted);
-  margin-top: 2px;
+/* ── Player cards (horizontal variant) ── */
+.formation-player-h {
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 4px 7px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  transition: transform 0.15s;
+  border: 1px solid transparent;
+  white-space: nowrap;
 }
 
-/* Dual formation columns (projections) */
+.formation-player-h:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+  z-index: 2;
+}
+
+.formation-player-h.empty {
+  background: rgba(255,255,255,0.1);
+  border: 1px dashed rgba(255,255,255,0.25);
+  opacity: 0.5;
+}
+
+.formation-player-h.empty .fp-name {
+  color: rgba(255,255,255,0.5);
+}
+
+.formation-player-h .fp-name {
+  display: block;
+  font-weight: 700;
+  font-size: 0.75rem;
+  color: var(--text);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100px;
+}
+
+.formation-player-h .fp-value {
+  display: block;
+  font-size: 0.65rem;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+/* ── Dual columns (projections) ── */
 .formation-dual {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -709,17 +731,16 @@ textarea:focus {
   color: var(--muted);
 }
 
-.formation-col .formation-pitch {
-  min-height: 300px;
-  padding: 14px 8px;
+.formation-col .formation-pitch-h {
+  min-height: 160px;
+  padding: 10px 4px;
 }
 
-.formation-col .formation-player {
-  min-width: 80px;
-  padding: 4px 8px;
+.formation-col .formation-player-h {
+  padding: 2px 5px;
 }
 
-.formation-col .fp-name {
-  font-size: 0.7rem;
-  max-width: 90px;
+.formation-col .formation-player-h .fp-name {
+  font-size: 0.65rem;
+  max-width: 80px;
 }

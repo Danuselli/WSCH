@@ -74,7 +74,7 @@ function parseFormationKey(key) {
   return { def: parts[0], dm: parts[1], cm: parts[2], om: parts[3], att: parts[4] };
 }
 
-function getFormationSlots(key) {
+function getFormationColumns(key) {
   const cfg = parseFormationKey(key);
   return [
     ["TW"],
@@ -98,52 +98,57 @@ function playerMatchesPosition(player, pos) {
   return false;
 }
 
-function fillFormationSlots(players, formationKey) {
-  const lines = getFormationSlots(formationKey);
+/** Group ALL players into formation columns. Each player assigned to first matching column (left→right priority). */
+function groupPlayersByPosition(players, formationKey) {
+  const columns = getFormationColumns(formationKey);
   const available = [...players];
   const result = [];
-  for (const lineSlots of lines) {
-    for (const slot of lineSlots) {
-      let bestIdx = -1, bestVal = -1;
-      for (let i = 0; i < available.length; i++) {
-        if (playerMatchesPosition(available[i], slot) && available[i].marketValue > bestVal) {
-          bestVal = available[i].marketValue;
-          bestIdx = i;
+
+  for (const colSlots of columns) {
+    for (const slot of colSlots) {
+      const matched = [];
+      for (let i = available.length - 1; i >= 0; i--) {
+        if (playerMatchesPosition(available[i], slot)) {
+          matched.push(available[i]);
+          available.splice(i, 1);
         }
       }
-      if (bestIdx >= 0) {
-        const [player] = available.splice(bestIdx, 1);
-        result.push({ slot, player });
-      } else {
-        result.push({ slot, player: null });
-      }
+      // Sort by market value descending
+      matched.sort((a, b) => (b.marketValue || 0) - (a.marketValue || 0));
+      result.push({ slot, players: matched });
     }
   }
   return result;
 }
 
-function buildFormationHTML(assignments, formationKey, teamLabel) {
-  if (!assignments || assignments.length === 0) {
+/** Build horizontal pitch HTML: TW left, columns left→right */
+function buildFormationHTML(groups, formationKey, teamLabel) {
+  if (!groups || groups.length === 0) {
     return `<div class="formation-empty">Keine Spieler für ${teamLabel}</div>`;
   }
-  const lines = getFormationSlots(formationKey);
-  let slotIdx = 0;
-  let html = '<div class="formation-pitch">';
-  const lineClasses = ["line-gk", "line-def", "line-dm", "line-cm", "line-om", "line-att"];
-  for (let li = 0; li < lines.length; li++) {
-    html += `<div class="formation-line ${lineClasses[li] || ""}">`;
-    for (let si = 0; si < lines[li].length; si++) {
-      const assign = assignments[slotIdx++];
-      if (assign && assign.player) {
-        const p = assign.player;
-        html += `<div class="formation-player" title="${p.firstName} ${p.lastName} — ${formatCurrency(p.marketValue)}">
-          <span class="fp-name">${p.firstName} ${p.lastName}</span>
-          <span class="fp-pos">${assign.slot}</span>
-          <span class="fp-value">${formatCurrency(p.marketValue)}</span></div>`;
+  const columns = getFormationColumns(formationKey);
+  const colLabels = ["Tor", "Abwehr", "Def. MF", "Zen. MF", "Off. MF", "Sturm"];
+  let gi = 0;
+  let html = '<div class="formation-pitch-h">';
+
+  for (let ci = 0; ci < columns.length; ci++) {
+    const colSlots = columns[ci];
+    html += `<div class="fp-col"><div class="fp-col-label">${colLabels[ci] || ""}</div>`;
+
+    for (let si = 0; si < colSlots.length; si++) {
+      const group = groups[gi++];
+      html += `<div class="fp-slot-group"><span class="fp-slot-label">${colSlots[si]}</span>`;
+
+      if (group && group.players && group.players.length > 0) {
+        for (const p of group.players) {
+          html += `<div class="formation-player-h" title="${p.firstName} ${p.lastName} — ${formatCurrency(p.marketValue)}">
+            <span class="fp-name">${p.firstName} ${p.lastName}</span>
+            <span class="fp-value">${formatCurrency(p.marketValue)}</span></div>`;
+        }
       } else {
-        html += `<div class="formation-player empty" title="Unbesetzt: ${lines[li][si]}">
-          <span class="fp-pos">${lines[li][si]}</span><span class="fp-name">—</span></div>`;
+        html += `<div class="formation-player-h empty"><span class="fp-name">—</span></div>`;
       }
+      html += '</div>';
     }
     html += '</div>';
   }
@@ -565,10 +570,10 @@ async function renderFirstTeam() {
       container.innerHTML = '<div class="formation-empty">Keine Spieler in der Ersten Mannschaft</div>';
       return;
     }
-    const assignments = fillFormationSlots(players, state.formationFirstTeam);
+    const groups = groupPlayersByPosition(players, state.formationFirstTeam);
     container.innerHTML =
       buildFormationSelector("first", state.formationFirstTeam) +
-      buildFormationHTML(assignments, state.formationFirstTeam, "Erste Mannschaft");
+      buildFormationHTML(groups, state.formationFirstTeam, "Erste Mannschaft");
   } catch (error) {
     container.innerHTML = `<div class="formation-empty">Fehler: ${error.message}</div>`;
   }
@@ -582,10 +587,10 @@ async function renderYouthTeam() {
       container.innerHTML = '<div class="formation-empty">Keine Spieler in der Jugendmannschaft</div>';
       return;
     }
-    const assignments = fillFormationSlots(players, state.formationYouthTeam);
+    const groups = groupPlayersByPosition(players, state.formationYouthTeam);
     container.innerHTML =
       buildFormationSelector("youth", state.formationYouthTeam) +
-      buildFormationHTML(assignments, state.formationYouthTeam, "Jugendmannschaft");
+      buildFormationHTML(groups, state.formationYouthTeam, "Jugendmannschaft");
   } catch (error) {
     container.innerHTML = `<div class="formation-empty">Fehler: ${error.message}</div>`;
   }
@@ -755,8 +760,8 @@ async function renderProjection(seasonIndex, containerId) {
     const futureFirstTeam = [...firstTeamPlayers, ...promotedPlayers];
     const futureYouthTeam = youthTeamPlayers.filter(p => !promotedIds.has(p.id));
 
-    const firstAssign = fillFormationSlots(futureFirstTeam, state.formationProjection);
-    const youthAssign = fillFormationSlots(futureYouthTeam, state.formationProjection);
+    const firstGroups = groupPlayersByPosition(futureFirstTeam, state.formationProjection);
+    const youthGroups = groupPlayersByPosition(futureYouthTeam, state.formationProjection);
 
     container.innerHTML = `
       <h3>Saison ${projection.season}</h3>
@@ -764,12 +769,12 @@ async function renderProjection(seasonIndex, containerId) {
       <div class="formation-dual">
         <div class="formation-col">
           <h4>Erste Mannschaft ${projection.promotions.length > 0 ? `<span class="promo-badge">+${projection.promotions.length} Aufsteiger</span>` : ""}</h4>
-          ${buildFormationHTML(firstAssign, state.formationProjection, "Erste Mannschaft")}
+          ${buildFormationHTML(firstGroups, state.formationProjection, "Erste Mannschaft")}
           ${promotedPlayers.length > 0 ? `<div class="promoted-list"><strong>Aufsteiger:</strong> ${promotedPlayers.map(p => `${p.firstName} ${p.lastName}`).join(", ")}</div>` : ""}
         </div>
         <div class="formation-col">
           <h4>Jugendmannschaft</h4>
-          ${buildFormationHTML(youthAssign, state.formationProjection, "Jugendmannschaft")}
+          ${buildFormationHTML(youthGroups, state.formationProjection, "Jugendmannschaft")}
         </div>
       </div>`;
   } catch (error) {
