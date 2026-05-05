@@ -459,26 +459,16 @@ async function sellPlayer(playerId) {
   }
 }
 
-function canBePromoted(player) {
+function canBeDemoted(player) {
   if (!player) return { ok: false, reason: "Spieler nicht gefunden." };
-  // Player must not have been unemployed
-  if (player.wasUnemployed) return { ok: false, reason: "War arbeitslos – keine Beförderung möglich." };
-  // Must be at club at least 6 months
-  const purchaseDate = new Date(player.purchaseDate);
-  const monthsAtClub = (new Date() - purchaseDate) / (1000 * 60 * 60 * 24 * 30);
-  if (monthsAtClub < 6) return { ok: false, reason: `Erst ${Math.floor(monthsAtClub)} Monate im Verein – 6 Monate nötig.` };
-  // Market value must be under 2M
-  if (player.marketValue >= 2000000) return { ok: false, reason: `Marktwert ${formatCurrency(player.marketValue)} ≥ 2 Mio. – kommt automatisch.` };
+  if (player.age > 22) return { ok: false, reason: `Alter ${player.age} > 22 – keine Rückstufung möglich.` };
+  if (player.marketValue > 5000000) return { ok: false, reason: `Marktwert ${formatCurrency(player.marketValue)} > 5 Mio. – keine Rückstufung.` };
   return { ok: true, reason: "" };
 }
 
 async function promotePlayer(playerId) {
   const player = state.players.find(p => p.id === playerId);
-  const check = canBePromoted(player);
-  if (!check.ok) {
-    setStatus(`Beförderung verweigert: ${check.reason}`, "error");
-    return;
-  }
+  if (!player) return;
   try {
     await window.wsch.promotePlayerToFirstTeam({ playerId });
     await loadClubData();
@@ -491,7 +481,11 @@ async function promotePlayer(playerId) {
 
 async function demotePlayer(playerId) {
   const player = state.players.find(p => p.id === playerId);
-  if (!player) return;
+  const check = canBeDemoted(player);
+  if (!check.ok) {
+    setStatus(`Rückstufung verweigert: ${check.reason}`, "error");
+    return;
+  }
   try {
     await window.wsch.demotePlayerToYouth({ playerId });
     await loadClubData();
