@@ -10,8 +10,37 @@ const state = {
   players: [],
   seasons: [],
   games: [],
-  appInfo: null
+  appInfo: null,
+  formationFirstTeam: "4n-2-3-1-2",
+  formationYouthTeam: "4n-2-3-1-2",
+  formationProjection: "4n-2-3-1-2",
 };
+
+// Formation position aliases
+const POSITION_ALIASES = {
+  "LOV": ["LV"], "ROV": ["RV"],
+  "ROM": ["RM", "RA"], "LOM": ["LM", "LA"],
+};
+
+const FORMATION_DEF = {
+  "3e": ["IV","IV","IV"], "3n": ["IV","LV","RV"], "3o": ["IV","LOV","ROV"],
+  "4n": ["IV","IV","LV","RV"], "4o": ["IV","IV","LOV","ROV"],
+  "5n": ["IV","IV","IV","LV","RV"], "5o": ["IV","IV","IV","LOV","ROV"],
+};
+const FORMATION_DM = { "0":[], "1":["DM"], "2":["DM","DM"], "3":["DM","DM","DM"] };
+const FORMATION_CM = {
+  "0":[], "1":["ZM"], "2":["RM","LM"], "3":["ZM","RM","LM"],
+  "4":["ZM","ZM","RM","LM"], "5":["ZM","ZM","ZM","RM","LM"],
+};
+const FORMATION_OM = { "0":[], "1":["OM"], "2":["OM","OM"], "3":["OM","ROM","LOM"] };
+const FORMATION_ATT = { "1":["MS"], "2":["MS","MS"], "3":["MS","LA","RA"] };
+
+const FORMATION_DEF_LABELS = {
+  "3e":"3er (eng)","3n":"3er (normal)","3o":"3er (offensiv)",
+  "4n":"4er (normal)","4o":"4er (offensiv)",
+  "5n":"5er (normal)","5o":"5er (offensiv)",
+};
+const FORMATION_CM_LABELS = {"0":"0 ZM","1":"1 ZM","2":"RM+LM","3":"1ZM+RM+LM","4":"2ZM+RM+LM","5":"3ZM+RM+LM"};
 
 let currentEditingPlayer = null;
 
@@ -34,6 +63,110 @@ function formatCurrency(value) {
 
 function formatDate(dateString) {
   return new Date(dateString).toLocaleDateString("de-DE");
+}
+
+// ============================================================================
+// FORMATION ENGINE
+// ============================================================================
+
+function parseFormationKey(key) {
+  const parts = key.split("-");
+  return { def: parts[0], dm: parts[1], cm: parts[2], om: parts[3], att: parts[4] };
+}
+
+function getFormationSlots(key) {
+  const cfg = parseFormationKey(key);
+  return [
+    ["TW"],
+    FORMATION_DEF[cfg.def] || [],
+    FORMATION_DM[cfg.dm] || [],
+    FORMATION_CM[cfg.cm] || [],
+    FORMATION_OM[cfg.om] || [],
+    FORMATION_ATT[cfg.att] || [],
+  ];
+}
+
+function playerMatchesPosition(player, pos) {
+  if (!player || !player.positions || player.positions.length === 0) return false;
+  if (player.positions.includes(pos)) return true;
+  const aliases = POSITION_ALIASES[pos];
+  if (aliases) {
+    for (const alias of aliases) {
+      if (player.positions.includes(alias)) return true;
+    }
+  }
+  return false;
+}
+
+function fillFormationSlots(players, formationKey) {
+  const lines = getFormationSlots(formationKey);
+  const available = [...players];
+  const result = [];
+  for (const lineSlots of lines) {
+    for (const slot of lineSlots) {
+      let bestIdx = -1, bestVal = -1;
+      for (let i = 0; i < available.length; i++) {
+        if (playerMatchesPosition(available[i], slot) && available[i].marketValue > bestVal) {
+          bestVal = available[i].marketValue;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx >= 0) {
+        const [player] = available.splice(bestIdx, 1);
+        result.push({ slot, player });
+      } else {
+        result.push({ slot, player: null });
+      }
+    }
+  }
+  return result;
+}
+
+function buildFormationHTML(assignments, formationKey, teamLabel) {
+  if (!assignments || assignments.length === 0) {
+    return `<div class="formation-empty">Keine Spieler für ${teamLabel}</div>`;
+  }
+  const lines = getFormationSlots(formationKey);
+  let slotIdx = 0;
+  let html = '<div class="formation-pitch">';
+  const lineClasses = ["line-gk", "line-def", "line-dm", "line-cm", "line-om", "line-att"];
+  for (let li = 0; li < lines.length; li++) {
+    html += `<div class="formation-line ${lineClasses[li] || ""}">`;
+    for (let si = 0; si < lines[li].length; si++) {
+      const assign = assignments[slotIdx++];
+      if (assign && assign.player) {
+        const p = assign.player;
+        html += `<div class="formation-player" title="${p.firstName} ${p.lastName} — ${formatCurrency(p.marketValue)}">
+          <span class="fp-name">${p.firstName} ${p.lastName}</span>
+          <span class="fp-pos">${assign.slot}</span>
+          <span class="fp-value">${formatCurrency(p.marketValue)}</span></div>`;
+      } else {
+        html += `<div class="formation-player empty" title="Unbesetzt: ${lines[li][si]}">
+          <span class="fp-pos">${lines[li][si]}</span><span class="fp-name">—</span></div>`;
+      }
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function buildFormationSelector(prefix, currentKey) {
+  const cfg = parseFormationKey(currentKey);
+  const defOpts = Object.keys(FORMATION_DEF).map(k =>
+    `<option value="${k}" ${currentKey.startsWith(k + "-") ? "selected" : ""}>${FORMATION_DEF_LABELS[k] || k}</option>`).join("");
+  const dmOpts = [0,1,2,3].map(n => `<option value="${n}" ${cfg.dm === String(n) ? "selected" : ""}>${n} DM</option>`).join("");
+  const cmOpts = Object.keys(FORMATION_CM).map(k =>
+    `<option value="${k}" ${cfg.cm === k ? "selected" : ""}>${FORMATION_CM_LABELS[k] || k}</option>`).join("");
+  const omOpts = [0,1,2,3].map(n => `<option value="${n}" ${cfg.om === String(n) ? "selected" : ""}>${n} OM</option>`).join("");
+  const attOpts = [1,2,3].map(n => `<option value="${n}" ${cfg.att === String(n) ? "selected" : ""}>${n} MS</option>`).join("");
+  return `<div class="formation-selector">
+    <label>Abwehr <select data-fs="${prefix}" data-fs-part="def">${defOpts}</select></label>
+    <label>DM <select data-fs="${prefix}" data-fs-part="dm">${dmOpts}</select></label>
+    <label>ZM <select data-fs="${prefix}" data-fs-part="cm">${cmOpts}</select></label>
+    <label>OM <select data-fs="${prefix}" data-fs-part="om">${omOpts}</select></label>
+    <label>Sturm <select data-fs="${prefix}" data-fs-part="att">${attOpts}</select></label>
+  </div>`;
 }
 
 // ============================================================================
@@ -251,7 +384,7 @@ async function addPlayer() {
 
     state.players.push(newPlayer);
     clearPlayerForm();
-    renderPlayersList();
+    renderAllTabs();
     setStatus(`Spieler "${firstName} ${lastName}" hinzugefügt`, "success");
   } catch (error) {
     console.error("Error creating player:", error);
@@ -279,7 +412,7 @@ async function deletePlayer(playerId) {
   try {
     await window.wsch.deletePlayer(playerId);
     state.players = state.players.filter((p) => p.id !== playerId);
-    renderPlayersList();
+    renderAllTabs();
     setStatus("Spieler gelöscht", "success");
   } catch (error) {
     setStatus(`Fehler beim Löschen: ${error.message}`, "error");
@@ -306,7 +439,7 @@ async function sellPlayer(playerId) {
       clubId: state.activeClubId
     });
     state.players = state.players.filter((p) => p.id !== playerId);
-    renderPlayersList();
+    renderAllTabs();
     setStatus(`Spieler verkauft für ${formatCurrency(price)}`, "success");
   } catch (error) {
     setStatus(`Fehler beim Verkauf: ${error.message}`, "error");
@@ -390,7 +523,7 @@ async function savePlayerChanges() {
     }
 
     await loadClubData();
-    renderPlayersList();
+    renderAllTabs();
     closeModal("player-modal");
     setStatus("Spieler aktualisiert", "success");
   } catch (error) {
@@ -425,58 +558,36 @@ function renderPlayersList() {
 }
 
 async function renderFirstTeam() {
-  const tbody = document.getElementById("first-team-list");
+  const container = document.getElementById("first-team-list");
   try {
     const players = await window.wsch.getFirstTeam(state.activeClubId);
-    console.log("First team players:", players);
     if (!players || players.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center">Keine Spieler in der Ersten Mannschaft</td></tr>`;
+      container.innerHTML = '<div class="formation-empty">Keine Spieler in der Ersten Mannschaft</div>';
       return;
     }
-    tbody.innerHTML = players
-      .map(
-        (player) => `
-      <tr>
-        <td>${player.firstName} ${player.lastName}</td>
-        <td>${player.age}</td>
-        <td>${(player.positions || []).join(", ")}</td>
-        <td>${formatCurrency(player.marketValue)}</td>
-        <td>
-          <button class="btn-small" onclick="editPlayerModal('${player.id}')">Bearbeiten</button>
-          <button class="btn-small" onclick="sellPlayer('${player.id}')">Verkaufen</button>
-        </td>
-      </tr>
-    `
-      )
-      .join("");
+    const assignments = fillFormationSlots(players, state.formationFirstTeam);
+    container.innerHTML =
+      buildFormationSelector("first", state.formationFirstTeam) +
+      buildFormationHTML(assignments, state.formationFirstTeam, "Erste Mannschaft");
   } catch (error) {
-    console.error("Error in renderFirstTeam:", error);
-    tbody.innerHTML = `<tr><td colspan="5">Fehler beim Laden: ${error.message}</td></tr>`;
+    container.innerHTML = `<div class="formation-empty">Fehler: ${error.message}</div>`;
   }
 }
 
 async function renderYouthTeam() {
-  const tbody = document.getElementById("youth-team-list");
+  const container = document.getElementById("youth-team-list");
   try {
     const players = await window.wsch.getYouthTeam(state.activeClubId);
-    tbody.innerHTML = players
-      .map(
-        (player) => `
-      <tr>
-        <td>${player.firstName} ${player.lastName}</td>
-        <td>${player.age}</td>
-        <td>${(player.positions || []).join(", ")}</td>
-        <td>${formatCurrency(player.marketValue)}</td>
-        <td>
-          <button class="btn-small" onclick="editPlayerModal('${player.id}')">Bearbeiten</button>
-          <button class="btn-small" onclick="sellPlayer('${player.id}')">Verkaufen</button>
-        </td>
-      </tr>
-    `
-      )
-      .join("");
+    if (!players || players.length === 0) {
+      container.innerHTML = '<div class="formation-empty">Keine Spieler in der Jugendmannschaft</div>';
+      return;
+    }
+    const assignments = fillFormationSlots(players, state.formationYouthTeam);
+    container.innerHTML =
+      buildFormationSelector("youth", state.formationYouthTeam) +
+      buildFormationHTML(assignments, state.formationYouthTeam, "Jugendmannschaft");
   } catch (error) {
-    tbody.innerHTML = `<tr><td colspan="5">Fehler beim Laden: ${error.message}</td></tr>`;
+    container.innerHTML = `<div class="formation-empty">Fehler: ${error.message}</div>`;
   }
 }
 
@@ -495,6 +606,38 @@ function closeModal(modalId) {
 }
 
 // ============================================================================
+// ANALYTICS & PROMOTIONS
+// ============================================================================
+
+function renderAllTabs() {
+  renderPlayersList();
+  renderFirstTeam();
+  renderYouthTeam();
+  renderPromotionCandidates();
+  renderProjection(0, "projection-1-content");
+  renderProjection(1, "projection-2-content");
+  renderProjection(2, "projection-3-content");
+  renderProjection(3, "projection-4-content");
+  renderFinancialSummary();
+}
+
+function refreshCurrentTab() {
+function refreshCurrentTab() {
+  const activeTab = document.querySelector(".tab-section.is-active");
+  if (!activeTab) return;
+  const tabId = activeTab.id;
+  if (tabId === "first-team") renderFirstTeam();
+  else if (tabId === "youth-team") renderYouthTeam();
+  else if (tabId === "add-player") renderPlayersList();
+  else if (tabId === "promotion") renderPromotionCandidates();
+  else if (tabId.startsWith("projection-")) {
+    const idx = parseInt(tabId.replace("projection-", "")) - 1;
+    if (idx >= 0 && idx < 4) renderProjection(idx, tabId + "-content");
+  }
+  else if (tabId === "financial") renderFinancialSummary();
+}
+
+// ============================================================================
 // BOOTSTRAP & EVENT LISTENERS
 // ============================================================================
 
@@ -503,7 +646,7 @@ async function initApp() {
     populatePositionSelects();
     await loadClubs();
 
-    // Tab navigation
+    // Tab navigation – triggers re-render on switch
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const tabName = btn.dataset.tab;
@@ -511,7 +654,28 @@ async function initApp() {
         document.querySelectorAll(".tab-section").forEach((s) => s.classList.remove("is-active"));
         btn.classList.add("is-active");
         document.getElementById(tabName).classList.add("is-active");
+        refreshCurrentTab();
       });
+    });
+
+    // Formation selector delegation
+    document.addEventListener("change", (e) => {
+      if (!e.target.matches("[data-fs]")) return;
+      const prefix = e.target.dataset.fs;
+      const part = e.target.dataset.fsPart;
+      const value = e.target.value;
+      const keyMap = { first: "formationFirstTeam", youth: "formationYouthTeam", proj: "formationProjection" };
+      const stateKey = keyMap[prefix];
+      if (!stateKey) return;
+      const currentKey = state[stateKey];
+      const parts = currentKey.split("-");
+      const partIdx = { def: 0, dm: 1, cm: 2, om: 3, att: 4 }[part];
+      if (partIdx === undefined) return;
+      parts[partIdx] = value;
+      state[stateKey] = parts.join("-");
+      if (prefix === "first") renderFirstTeam();
+      else if (prefix === "youth") renderYouthTeam();
+      else if (prefix === "proj") renderAllTabs();
     });
 
     // Club selector
@@ -526,14 +690,10 @@ async function initApp() {
 
     // Modals
     document.querySelectorAll(".modal-close").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        closeModal(e.target.closest(".modal").id);
-      });
+      btn.addEventListener("click", (e) => closeModal(e.target.closest(".modal").id));
     });
-
     document.getElementById("modal-cancel-btn").addEventListener("click", () => closeModal("player-modal"));
     document.getElementById("modal-save-btn").addEventListener("click", savePlayerChanges);
-
     document.getElementById("cancel-club-btn").addEventListener("click", () => closeModal("club-modal"));
     document.getElementById("create-club-btn").addEventListener("click", createClub);
 
@@ -543,21 +703,13 @@ async function initApp() {
   }
 }
 
-function renderAllTabs() {
-  renderPlayersList();
-  renderFirstTeam();
-  renderYouthTeam();
-  renderPromotionCandidates();
-  renderProjection(0, "projection-1-content");
-  renderProjection(1, "projection-2-content");
-  renderProjection(2, "projection-3-content");
-  renderProjection(3, "projection-4-content");
-  renderFinancialSummary();
-}
-
-// ============================================================================
-// ANALYTICS & PROMOTIONS
-// ============================================================================
+document.addEventListener("DOMContentLoaded", () => {
+  initApp();
+  setTimeout(() => {
+    const calcBtn = document.getElementById("calc-projection-btn");
+    if (calcBtn) calcBtn.addEventListener("click", calculateAccountProjection);
+  }, 100);
+});
 
 async function renderPromotionCandidates() {
   const container = document.getElementById("promotion-candidates");
@@ -591,32 +743,36 @@ async function renderProjection(seasonIndex, containerId) {
   const container = document.getElementById(containerId);
   try {
     const projections = await window.wsch.getPromotionProjection(state.activeClubId);
-
     if (projections.length === 0 || !projections[seasonIndex]) {
       container.innerHTML = "<p>Keine Daten für diese Saison.</p>";
       return;
     }
-
     const projection = projections[seasonIndex];
-    if (projection.promotions.length === 0) {
-      container.innerHTML = `<p>Saison ${projection.season}: Keine Aufsteiger erwartet.</p>`;
-      return;
-    }
+
+    const firstTeamPlayers = await window.wsch.getFirstTeam(state.activeClubId);
+    const youthTeamPlayers = await window.wsch.getYouthTeam(state.activeClubId);
+    const promotedIds = new Set(projection.promotions.map(p => p.playerId));
+    const promotedPlayers = youthTeamPlayers.filter(p => promotedIds.has(p.id));
+    const futureFirstTeam = [...firstTeamPlayers, ...promotedPlayers];
+    const futureYouthTeam = youthTeamPlayers.filter(p => !promotedIds.has(p.id));
+
+    const firstAssign = fillFormationSlots(futureFirstTeam, state.formationProjection);
+    const youthAssign = fillFormationSlots(futureYouthTeam, state.formationProjection);
 
     container.innerHTML = `
       <h3>Saison ${projection.season}</h3>
-      <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-        ${projection.promotions
-          .map(
-            (p) => `
-          <div class="projection-item">
-            ${p.firstName} ${p.lastName} (${p.age} Jahre)
-          </div>
-        `
-          )
-          .join("")}
-      </div>
-    `;
+      ${buildFormationSelector("proj", state.formationProjection)}
+      <div class="formation-dual">
+        <div class="formation-col">
+          <h4>Erste Mannschaft ${projection.promotions.length > 0 ? `<span class="promo-badge">+${projection.promotions.length} Aufsteiger</span>` : ""}</h4>
+          ${buildFormationHTML(firstAssign, state.formationProjection, "Erste Mannschaft")}
+          ${promotedPlayers.length > 0 ? `<div class="promoted-list"><strong>Aufsteiger:</strong> ${promotedPlayers.map(p => `${p.firstName} ${p.lastName}`).join(", ")}</div>` : ""}
+        </div>
+        <div class="formation-col">
+          <h4>Jugendmannschaft</h4>
+          ${buildFormationHTML(youthAssign, state.formationProjection, "Jugendmannschaft")}
+        </div>
+      </div>`;
   } catch (error) {
     container.innerHTML = `<p>Fehler: ${error.message}</p>`;
   }
@@ -703,16 +859,3 @@ async function calculateAccountProjection() {
     setStatus(`Fehler: ${error.message}`, "error");
   }
 }
-
-document.addEventListener("DOMContentLoaded", () => {
-  // Initialize app first
-  initApp();
-
-  // Financial & Projections Event Listeners (added after initApp)
-  setTimeout(() => {
-    const calcBtn = document.getElementById("calc-projection-btn");
-    if (calcBtn) {
-      calcBtn.addEventListener("click", calculateAccountProjection);
-    }
-  }, 100);
-});
