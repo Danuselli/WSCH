@@ -23,9 +23,13 @@ const POSITION_ALIASES = {
 };
 
 const FORMATION_DEF = {
-  "3e": ["IV","IV","IV"], "3n": ["IV","LV","RV"], "3o": ["IV","LOV","ROV"],
-  "4n": ["IV","IV","LV","RV"], "4o": ["IV","IV","LOV","ROV"],
-  "5n": ["IV","IV","IV","LV","RV"], "5o": ["IV","IV","IV","LOV","ROV"],
+  "3e": ["IV","IV","IV"],
+  "3n": ["LV","IV","RV"],
+  "3o": ["LOV","IV","ROV"],
+  "4n": ["LV","IV","IV","RV"],
+  "4o": ["LOV","IV","IV","ROV"],
+  "5n": ["LV","IV","IV","IV","RV"],
+  "5o": ["LOV","IV","IV","IV","ROV"],
 };
 const FORMATION_DM = { "0":[], "1":["DM"], "2":["DM","DM"], "3":["DM","DM","DM"] };
 const FORMATION_CM = {
@@ -121,7 +125,7 @@ function groupPlayersByPosition(players, formationKey) {
   return result;
 }
 
-/** Build horizontal pitch HTML: TW left, columns left→right. teamType: "first" | "youth" */
+/** Build horizontal pitch HTML: TW left → ST right. Skips empty columns. */
 function buildFormationHTML(groups, formationKey, teamLabel, teamType) {
   if (!groups || groups.length === 0) {
     return `<div class="formation-empty">Keine Spieler für ${teamLabel}</div>`;
@@ -133,6 +137,11 @@ function buildFormationHTML(groups, formationKey, teamLabel, teamType) {
 
   for (let ci = 0; ci < columns.length; ci++) {
     const colSlots = columns[ci];
+    // Skip empty columns (e.g. DM=0, ZM=0)
+    if (colSlots.length === 0) {
+      gi += 0; // no slots to advance
+      continue;
+    }
     html += `<div class="fp-col"><div class="fp-col-label">${colLabels[ci] || ""}</div>`;
 
     for (let si = 0; si < colSlots.length; si++) {
@@ -147,7 +156,6 @@ function buildFormationHTML(groups, formationKey, teamLabel, teamType) {
           } else if (teamType === "first") {
             actionBtn = `<button class="fp-action fp-demote" onclick="event.stopPropagation();demotePlayer('${p.id}')" title="In Jugendmannschaft verschieben">↓</button>`;
           }
-
           html += `<div class="formation-player-h" title="${p.firstName} ${p.lastName} — ${formatCurrency(p.marketValue)}">
             ${actionBtn}
             <span class="fp-name">${p.firstName} ${p.lastName}</span>
