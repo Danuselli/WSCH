@@ -94,35 +94,49 @@ function getFormationColumns(key) {
   ];
 }
 
-function playerMatchesPosition(player, pos) {
-  if (!player || !player.positions || player.positions.length === 0) return false;
-  if (player.positions.includes(pos)) return true;
-  const aliases = POSITION_ALIASES[pos];
-  if (aliases) {
-    for (const alias of aliases) {
-      if (player.positions.includes(alias)) return true;
+/** Returns match type: "primary" | "secondary" | "side" | null */
+function getPositionMatchType(player, pos) {
+  if (!player || !player.positions || player.positions.length === 0) return null;
+  // Direct matches
+  if (player.mainPosition1 === pos) return "primary";
+  if (player.mainPosition2 === pos) return "secondary";
+  if (player.sidePosition1 === pos) return "side";
+  if (player.sidePosition2 === pos) return "side";
+  // Virtual / alias matches: check player.positions (includes computed virtuals)
+  if (player.positions.includes(pos)) {
+    // Determine type by checking which underlying position matches
+    const aliases = POSITION_ALIASES[pos];
+    if (aliases) {
+      for (const alias of aliases) {
+        if (player.mainPosition1 === alias) return "primary";
+        if (player.mainPosition2 === alias) return "secondary";
+        if (player.sidePosition1 === alias || player.sidePosition2 === alias) return "side";
+      }
     }
+    return "primary"; // fallback for pure virtual positions
   }
-  return false;
+  return null;
 }
 
-/** Group ALL players into formation columns. Each player assigned to first matching column (left→right priority). */
+/** Group ALL players into formation columns. Players appear in ALL matching slots with matchType. */
 function groupPlayersByPosition(players, formationKey) {
   const columns = getFormationColumns(formationKey);
-  const available = [...players];
   const result = [];
 
   for (const colSlots of columns) {
     for (const slot of colSlots) {
       const matched = [];
-      for (let i = available.length - 1; i >= 0; i--) {
-        if (playerMatchesPosition(available[i], slot)) {
-          matched.push(available[i]);
-          available.splice(i, 1);
+      for (const p of players) {
+        const mt = getPositionMatchType(p, slot);
+        if (mt) {
+          matched.push({ player: p, matchType: mt });
         }
       }
-      // Sort by market value descending
-      matched.sort((a, b) => (b.marketValue || 0) - (a.marketValue || 0));
+      // Sort: primary first, then secondary, then side; each group by market value desc
+      const order = { primary: 0, secondary: 1, side: 2 };
+      matched.sort((a, b) =>
+        order[a.matchType] - order[b.matchType] || (b.player.marketValue || 0) - (a.player.marketValue || 0)
+      );
       result.push({ slot, players: matched });
     }
   }
@@ -141,11 +155,7 @@ function buildFormationHTML(groups, formationKey, teamLabel, teamType) {
 
   for (let ci = 0; ci < columns.length; ci++) {
     const colSlots = columns[ci];
-    // Skip empty columns (e.g. DM=0, ZM=0)
-    if (colSlots.length === 0) {
-      gi += 0; // no slots to advance
-      continue;
-    }
+    if (colSlots.length === 0) continue;
     html += `<div class="fp-col"><div class="fp-col-label">${colLabels[ci] || ""}</div>`;
 
     for (let si = 0; si < colSlots.length; si++) {
@@ -153,14 +163,17 @@ function buildFormationHTML(groups, formationKey, teamLabel, teamType) {
       html += `<div class="fp-slot-group"><span class="fp-slot-label">${colSlots[si]}</span>`;
 
       if (group && group.players && group.players.length > 0) {
-        for (const p of group.players) {
+        for (const entry of group.players) {
+          const p = entry.player;
+          const shadeClass = entry.matchType === "secondary" ? "fp-secondary" : entry.matchType === "side" ? "fp-side" : "";
+
           let actionBtn = "";
           if (teamType === "youth") {
             actionBtn = `<button class="fp-action fp-promote" onclick="event.stopPropagation();promotePlayer('${p.id}')" title="In Erste Mannschaft befördern">↑</button>`;
           } else if (teamType === "first") {
             actionBtn = `<button class="fp-action fp-demote" onclick="event.stopPropagation();demotePlayer('${p.id}')" title="In Jugendmannschaft verschieben">↓</button>`;
           }
-          html += `<div class="formation-player-h" title="${p.firstName} ${p.lastName} — ${formatCurrency(p.marketValue)}">
+          html += `<div class="formation-player-h ${shadeClass}" title="${p.firstName} ${p.lastName} — ${formatCurrency(p.marketValue)} [${entry.matchType}]">
             ${actionBtn}
             <span class="fp-name">${p.firstName} ${p.lastName}</span>
             <span class="fp-value">${formatCurrency(p.marketValue)}</span></div>`;
