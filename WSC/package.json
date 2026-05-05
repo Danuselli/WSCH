@@ -4,7 +4,7 @@
   "description": "WSCH desktop app",
   "main": "dist/main.js",
   "scripts": {
-    "dev": "concurrently -k \"tsc -w\" \"wait-on dist/main.js && electron .\"",
+    "dev": "npm run copy:renderer && concurrently -k \"tsc -w\" \"wait-on dist/main.js && electron .\"",
     "build": "tsc && npm run copy:renderer",
     "copy:renderer": "node scripts/copy-renderer.mjs",
     "typecheck": "tsc --noEmit",
