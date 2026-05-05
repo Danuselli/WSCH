@@ -7,7 +7,7 @@ const outDir = join(process.cwd(), "dist", "renderer");
 mkdirSync(outDir, { recursive: true });
 
 for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
-  if (!entry.isFile()) {
+  if (!entry.isFile() || entry.name.endsWith(".ts")) {
     continue;
   }
 

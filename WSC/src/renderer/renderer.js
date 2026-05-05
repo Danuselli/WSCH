@@ -9,6 +9,15 @@ const state = {
   appInfo: null
 };
 
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 function setStatus(message, type = "ok") {
   const bar = document.getElementById("statusBar");
   if (!bar) return;
@@ -56,7 +65,12 @@ function renderDashboard() {
     const latest = [...state.players].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
 
     recentPlayers.innerHTML = latest.length
-      ? latest.map((player) => `<li>${player.firstName} ${player.lastName} (${player.position})</li>`).join("")
+      ? latest
+          .map(
+            (player) =>
+              `<li>${escapeHtml(player.firstName)} ${escapeHtml(player.lastName)} (${escapeHtml(player.position)})</li>`
+          )
+          .join("")
       : "<li>Noch keine Spieler vorhanden.</li>";
   }
 }
@@ -67,7 +81,7 @@ function renderTeamSelect() {
 
   const options = [
     '<option value="">Kein Team</option>',
-    ...state.teams.map((team) => `<option value="${team.id}">${team.name}</option>`)
+    ...state.teams.map((team) => `<option value="${escapeHtml(team.id)}">${escapeHtml(team.name)}</option>`)
   ];
 
   select.innerHTML = options.join("");
@@ -85,7 +99,7 @@ function renderTeams() {
   list.innerHTML = state.teams
     .map(
       (team) =>
-        `<li><div><strong>${team.name}</strong><span class="muted">${team.coach || "Kein Trainer"}</span></div><button class="btn btn-danger" data-team-delete="${team.id}">Loeschen</button></li>`
+        `<li><div><strong>${escapeHtml(team.name)}</strong><span class="muted">${escapeHtml(team.coach || "Kein Trainer")}</span></div><button class="btn btn-danger" data-team-delete="${escapeHtml(team.id)}">Loeschen</button></li>`
     )
     .join("");
 }
@@ -104,16 +118,16 @@ function renderPlayers() {
       const teamOptions = [
         '<option value="">-</option>',
         ...state.teams.map(
-          (team) => `<option value="${team.id}" ${player.teamId === team.id ? "selected" : ""}>${team.name}</option>`
+          (team) => `<option value="${escapeHtml(team.id)}" ${player.teamId === team.id ? "selected" : ""}>${escapeHtml(team.name)}</option>`
         )
       ].join("");
 
       return `<tr>
-        <td>${player.firstName} ${player.lastName}</td>
-        <td>${player.position}</td>
-        <td><select data-player-team="${player.id}">${teamOptions}</select></td>
-        <td>${player.rating}</td>
-        <td><button class="btn btn-danger" data-player-delete="${player.id}">Loeschen</button></td>
+        <td>${escapeHtml(player.firstName)} ${escapeHtml(player.lastName)}</td>
+        <td>${escapeHtml(player.position)}</td>
+        <td><select data-player-team="${escapeHtml(player.id)}">${teamOptions}</select></td>
+        <td>${escapeHtml(String(player.rating))}</td>
+        <td><button class="btn btn-danger" data-player-delete="${escapeHtml(player.id)}">Loeschen</button></td>
       </tr>`;
     })
     .join("");
@@ -234,20 +248,28 @@ function wireListActions() {
 
     const teamId = target.dataset.teamDelete;
     if (teamId) {
-      const data = await window.wsch.deleteTeam(teamId);
-      state.teams = data.teams;
-      state.players = data.players;
-      renderAll();
-      setStatus("Team geloescht.");
+      try {
+        const data = await window.wsch.deleteTeam(teamId);
+        state.teams = data.teams;
+        state.players = data.players;
+        renderAll();
+        setStatus("Team geloescht.");
+      } catch (error) {
+        setStatus(error.message || "Team konnte nicht geloescht werden.", "error");
+      }
       return;
     }
 
     const playerId = target.dataset.playerDelete;
     if (playerId) {
-      const data = await window.wsch.deletePlayer(playerId);
-      state.players = data.players;
-      renderAll();
-      setStatus("Spieler geloescht.");
+      try {
+        const data = await window.wsch.deletePlayer(playerId);
+        state.players = data.players;
+        renderAll();
+        setStatus("Spieler geloescht.");
+      } catch (error) {
+        setStatus(error.message || "Spieler konnte nicht geloescht werden.", "error");
+      }
     }
   });
 
@@ -258,14 +280,18 @@ function wireListActions() {
     const playerId = target.dataset.playerTeam;
     if (!playerId) return;
 
-    const data = await window.wsch.updatePlayerTeam({
-      playerId,
-      teamId: target.value || null
-    });
+    try {
+      const data = await window.wsch.updatePlayerTeam({
+        playerId,
+        teamId: target.value || null
+      });
 
-    state.players = data.players;
-    renderAll();
-    setStatus(`Team von Spieler aktualisiert: ${teamNameById(target.value)}`);
+      state.players = data.players;
+      renderAll();
+      setStatus(`Team von Spieler aktualisiert: ${teamNameById(target.value)}`);
+    } catch (error) {
+      setStatus(error.message || "Team konnte nicht aktualisiert werden.", "error");
+    }
   });
 }
 
