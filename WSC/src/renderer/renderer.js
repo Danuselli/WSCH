@@ -622,7 +622,6 @@ function renderAllTabs() {
 }
 
 function refreshCurrentTab() {
-function refreshCurrentTab() {
   const activeTab = document.querySelector(".tab-section.is-active");
   if (!activeTab) return;
   const tabId = activeTab.id;
