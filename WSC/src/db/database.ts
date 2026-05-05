@@ -25,7 +25,7 @@ interface Player {
   sidePosition2: string | null;
   createdAt: string;
   deletedAt: string | null;
-  assignedTeam: string;
+  assignedTeam: string | null;
 }
 
 interface Season {
@@ -129,7 +129,7 @@ class MemoryDatabase {
             createdAt: params[13] as string,
             deletedAt: (params[14] as string) || null,
             sellPrice: null,
-            assignedTeam: "youth",
+            assignedTeam: null,
           };
           (self.collections.get("players") as Player[]).push(player);
         } else if (sqlLower.includes("insert into seasons")) {
@@ -240,7 +240,6 @@ class MemoryDatabase {
 
           if (sqlLower.includes("> 22")) {
             result = result.filter((p) => {
-              // Explicit promotion overrides natural classification
               if (p.assignedTeam === "first") return true;
               if (p.assignedTeam === "youth") return false;
               const age = calculateAge(p.birthDate);
@@ -248,7 +247,6 @@ class MemoryDatabase {
             });
           } else if (sqlLower.includes("<= 22")) {
             result = result.filter((p) => {
-              // Explicit demotion overrides natural classification
               if (p.assignedTeam === "youth") return true;
               if (p.assignedTeam === "first") return false;
               const age = calculateAge(p.birthDate);

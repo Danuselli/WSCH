@@ -33,11 +33,15 @@ const FORMATION_DEF = {
 };
 const FORMATION_DM = { "0":[], "1":["DM"], "2":["DM","DM"], "3":["DM","DM","DM"] };
 const FORMATION_CM = {
-  "0":[], "1":["ZM"], "2":["RM","LM"], "3":["ZM","RM","LM"],
-  "4":["ZM","ZM","RM","LM"], "5":["ZM","ZM","ZM","RM","LM"],
+  "0":[],
+  "1":["ZM"],
+  "2":["LM","RM"],
+  "3":["LM","ZM","RM"],
+  "4":["LM","ZM","ZM","RM"],
+  "5":["LM","ZM","ZM","ZM","RM"],
 };
-const FORMATION_OM = { "0":[], "1":["OM"], "2":["OM","OM"], "3":["OM","ROM","LOM"] };
-const FORMATION_ATT = { "1":["MS"], "2":["MS","MS"], "3":["MS","LA","RA"] };
+const FORMATION_OM = { "0":[], "1":["OM"], "2":["OM","OM"], "3":["LOM","OM","ROM"] };
+const FORMATION_ATT = { "1":["MS"], "2":["MS","MS"], "3":["LA","MS","RA"] };
 
 const FORMATION_DEF_LABELS = {
   "3e":"3er (eng)","3n":"3er (normal)","3o":"3er (offensiv)",
