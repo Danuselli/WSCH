@@ -24,6 +24,7 @@
 - [x] Formation-Validierung: Warnung bei ≠11 Spielern
 - [x] Multi-Club: Max 2 Mandanten, Spielerliste club-übergreifend
 - [x] Teams-Tabelle: Land + Bulk-Import, Gegner-Datenmodell für Ligaspiel/Cup/Intl.
+- [x] Teams-Import: 358 Vereine aus 10 Ländern in DB geladen
 
 ## Erledigt (Session 2026-05-05)
 - [x] Source-Dateien aus dist/ wiederhergestellt

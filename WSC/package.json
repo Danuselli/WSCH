@@ -7,6 +7,7 @@
     "dev": "concurrently -k \"tsc -w\" \"wait-on dist/main.js && electron .\"",
     "build": "tsc && npm run copy:renderer",
     "copy:renderer": "node scripts/copy-renderer.mjs",
+    "import:teams": "node scripts/import-teams.mjs",
     "typecheck": "tsc --noEmit",
     "start": "npm run build && electron ."
   },
