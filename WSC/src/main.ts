@@ -41,8 +41,8 @@ ipcMain.handle("app:open-external", (_event, url: string) => {
   shell.openExternal(url);
 });
 
-app.whenReady().then(() => {
-  initializeDatabase();
+app.whenReady().then(async () => {
+  await initializeDatabase();
   registerClubHandlers();
   registerPlayerHandlers();
   registerSeasonHandlers();

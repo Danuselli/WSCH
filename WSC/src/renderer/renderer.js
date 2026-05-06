@@ -251,7 +251,11 @@ function handleFormationChange(select) {
       const partIdx = { def: 0, dm: 1, cm: 2, om: 3, att: 4 }[part];
       if (partIdx === undefined) return;
       parts[partIdx] = value;
-      state[stateKey] = parts.join("-");
+      const newKey = parts.join("-");
+      state[stateKey] = newKey;
+      if (!isFormationComplete(newKey)) {
+        setStatus(`⚠ Formation hat ${countFormationSlots(newKey)} Spieler (sollte 11 sein)`, "error");
+      }
       if (prefix === "first") renderFirstTeam();
       else if (prefix === "youth") renderYouthTeam();
       return;
@@ -269,8 +273,13 @@ function handleFormationChange(select) {
         const partIdx = { def: 0, dm: 1, cm: 2, om: 3, att: 4 }[part];
         if (partIdx === undefined) return;
         parts[partIdx] = value;
-        proj[team] = parts.join("-");
-        setStatus(`Prognose S${seasonIdx+1} ${team}: ${proj[team]}`, "success");
+        const newKey = parts.join("-");
+        proj[team] = newKey;
+        if (!isFormationComplete(newKey)) {
+          setStatus(`⚠ Prognose S${seasonIdx+1} ${team}: ${countFormationSlots(newKey)} Spieler`, "error");
+        } else {
+          setStatus(`Prognose S${seasonIdx+1} ${team}: ${newKey}`, "success");
+        }
         refreshCurrentTab();
       }
       return;

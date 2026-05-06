@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS players (
   mainPosition2 TEXT,
   sidePosition1 TEXT,
   sidePosition2 TEXT,
+  wscPlayerId INTEGER,
   createdAt TEXT NOT NULL,
   deletedAt TEXT,
   assignedTeam TEXT DEFAULT 'youth',

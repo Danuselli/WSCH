@@ -27,8 +27,8 @@
 - [x] Promote/Demote, leere Spalten ausblenden, Pitch-Höhe dynamisch
 
 ## Kurzfristig
-- [ ] Formation-Validierung: Warnung bei ≠11 Spielern (statt nur Indikator)
-- [ ] Daten persistieren (aktuell In-Memory-DB, nach Neustart leer)
+- [x] Formation-Validierung: Warnung bei ≠11 Spielern (statt nur Indikator)
+- [x] Daten persistieren: SQLite via sql.js (Datei in userData/wsc.db)
 - [ ] Tastatur-Shortcuts (Enter in Modals, Tab-Wechsel)
 
 ## Mittelfristig
