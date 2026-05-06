@@ -10,13 +10,14 @@ export function registerClubHandlers(): void {
 
   ipcMain.handle("clubs:get-all", () => {
     const rows = db
-      .prepare("SELECT id, name, accountBalance, createdAt FROM clubs")
+      .prepare("SELECT id, name, country, accountBalance, createdAt FROM clubs")
       .all();
     return rows;
   });
 
-  ipcMain.handle("clubs:create", (_event, payload: { name: string }) => {
+  ipcMain.handle("clubs:create", (_event, payload: { name: string; country?: string }) => {
     const name = payload.name.trim();
+    const country = (payload.country || "").trim();
 
     if (!name) {
       throw new Error("Club name is required.");
@@ -31,9 +32,9 @@ export function registerClubHandlers(): void {
     const id = createId("club");
     const createdAt = new Date().toISOString();
     const stmt = db.prepare(
-      "INSERT INTO clubs (id, name, createdAt, accountBalance) VALUES (?, ?, ?, ?)"
+      "INSERT INTO clubs (id, name, country, createdAt, accountBalance) VALUES (?, ?, ?, ?, ?)"
     );
-    stmt.run(id, name, createdAt, 0);
+    stmt.run(id, name, country, createdAt, 0);
 
     const settingsId = createId("settings");
     const settingsStmt = db.prepare(
@@ -44,6 +45,7 @@ export function registerClubHandlers(): void {
     return {
       id,
       name,
+      country,
       accountBalance: 0,
       createdAt,
     };

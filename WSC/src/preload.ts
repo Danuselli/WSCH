@@ -48,4 +48,12 @@ contextBridge.exposeInMainWorld("wsch", {
   getFinancialSummary: (clubId: string) => ipcRenderer.invoke("analytics:financial-summary", clubId),
   getAccountProjection: (payload: any) => ipcRenderer.invoke("analytics:account-projection", payload),
   getPlayerStats: (playerId: string) => ipcRenderer.invoke("analytics:player-stats", playerId),
+
+  // Teams
+  getAllTeams: () => ipcRenderer.invoke("teams:get-all"),
+  getTeamsByCountry: (country: string) => ipcRenderer.invoke("teams:get-by-country", country),
+  createTeam: (payload: { name: string; country: string }) => ipcRenderer.invoke("teams:create", payload),
+  bulkImportTeams: (payload: { teams: { name: string; country: string }[] }) => ipcRenderer.invoke("teams:bulk-import", payload),
+  deleteTeam: (teamId: string) => ipcRenderer.invoke("teams:delete", teamId),
+  getTeamCountries: () => ipcRenderer.invoke("teams:get-countries"),
 });

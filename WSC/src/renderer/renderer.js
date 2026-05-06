@@ -376,6 +376,7 @@ async function loadClubData() {
 
 async function createClub() {
   const name = document.getElementById("new-club-name").value.trim();
+  const country = document.getElementById("new-club-country").value.trim();
   if (!name) {
     setStatus("Vereinsname erforderlich", "error");
     return;
@@ -387,7 +388,7 @@ async function createClub() {
   }
 
   try {
-    const newClub = await window.wsch.createClub({ name });
+    const newClub = await window.wsch.createClub({ name, country });
     state.clubs.push(newClub);
     renderClubSelector();
     await switchClub(newClub.id);

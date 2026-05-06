@@ -1,8 +1,9 @@
 export const SQL_SCHEMA = `
--- Clubs (multi-tenant support)
+-- Clubs (user's own clubs, max 2)
 CREATE TABLE IF NOT EXISTS clubs (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
+  country TEXT DEFAULT '',
   createdAt TEXT NOT NULL,
   accountBalance REAL DEFAULT 0
 );
@@ -41,6 +42,14 @@ CREATE TABLE IF NOT EXISTS seasons (
   FOREIGN KEY (clubId) REFERENCES clubs(id)
 );
 
+-- Teams (all football clubs worldwide as opponents)
+CREATE TABLE IF NOT EXISTS teams (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  country TEXT NOT NULL,
+  createdAt TEXT NOT NULL
+);
+
 -- Games (match records)
 CREATE TABLE IF NOT EXISTS games (
   id TEXT PRIMARY KEY,
@@ -48,9 +57,12 @@ CREATE TABLE IF NOT EXISTS games (
   seasonId TEXT NOT NULL,
   gameDate TEXT NOT NULL,
   gameType TEXT NOT NULL,
+  opponentTeamId TEXT,
+  opponentName TEXT,
   createdAt TEXT NOT NULL,
   FOREIGN KEY (clubId) REFERENCES clubs(id),
-  FOREIGN KEY (seasonId) REFERENCES seasons(id)
+  FOREIGN KEY (seasonId) REFERENCES seasons(id),
+  FOREIGN KEY (opponentTeamId) REFERENCES teams(id)
 );
 
 -- GameStats (per-player game performance)
@@ -97,4 +109,6 @@ CREATE INDEX IF NOT EXISTS idx_players_clubId ON players(clubId);
 CREATE INDEX IF NOT EXISTS idx_players_deletedAt ON players(deletedAt);
 CREATE INDEX IF NOT EXISTS idx_gameStats_playerId ON gameStats(playerId);
 CREATE INDEX IF NOT EXISTS idx_gameStats_gameId ON gameStats(gameId);
+CREATE INDEX IF NOT EXISTS idx_teams_country ON teams(country);
+CREATE INDEX IF NOT EXISTS idx_teams_name ON teams(name);
 `;

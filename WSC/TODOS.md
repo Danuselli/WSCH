@@ -20,6 +20,10 @@
 - [x] Formation-Selector breiter (eine Zeile, nowrap)
 - [x] Live-Update der Projektionen gefixt (onchange + String-Konkat)
 - [x] Umbenennung: „WSC Helper Tool"
+- [x] SQLite-Datenbank: sql.js mit File-Persistenz (userData/wsc.db)
+- [x] Formation-Validierung: Warnung bei ≠11 Spielern
+- [x] Multi-Club: Max 2 Mandanten, Spielerliste club-übergreifend
+- [x] Teams-Tabelle: Land + Bulk-Import, Gegner-Datenmodell für Ligaspiel/Cup/Intl.
 
 ## Erledigt (Session 2026-05-05)
 - [x] Source-Dateien aus dist/ wiederhergestellt
@@ -27,8 +31,6 @@
 - [x] Promote/Demote, leere Spalten ausblenden, Pitch-Höhe dynamisch
 
 ## Kurzfristig
-- [x] Formation-Validierung: Warnung bei ≠11 Spielern (statt nur Indikator)
-- [x] Daten persistieren: SQLite via sql.js (Datei in userData/wsc.db)
 - [ ] Tastatur-Shortcuts (Enter in Modals, Tab-Wechsel)
 
 ## Mittelfristig
@@ -40,5 +42,4 @@
 ## Langfristig
 - [ ] Responsive Optimierungen für kleine Bildschirme
 - [ ] Dark Mode
-- [x] Mehrere Vereine: Max 2 Mandanten, Spielerliste club-übergreifend mit Verein-Spalte
 - [ ] Automatische Alters-Updates bei Saisonwechsel

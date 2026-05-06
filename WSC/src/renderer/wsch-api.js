@@ -77,6 +77,14 @@ wsch.getFinancialSummary = (clubId) => apiCall("analytics:financial-summary", cl
 wsch.getAccountProjection = (payload) => apiCall("analytics:account-projection", payload);
 wsch.getPlayerStats = (playerId) => apiCall("analytics:player-stats", playerId);
 
+// Teams
+wsch.getAllTeams = () => apiCall("teams:get-all");
+wsch.getTeamsByCountry = (country) => apiCall("teams:get-by-country", country);
+wsch.createTeam = (payload) => apiCall("teams:create", payload);
+wsch.bulkImportTeams = (payload) => apiCall("teams:bulk-import", payload);
+wsch.deleteTeam = (teamId) => apiCall("teams:delete", teamId);
+wsch.getTeamCountries = () => apiCall("teams:get-countries");
+
 // Expose globally for browser usage
 window.wsch = wsch;
 console.log("✓ WSCH API (browser fallback) loaded");
