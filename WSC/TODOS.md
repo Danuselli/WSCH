@@ -1,19 +1,44 @@
-# WSCH Project — Offene Todos
+# WSC Helper Tool — Offene Todos
+
+## Erledigt (Session 2026-05-06)
+- [x] Farbgebung HP2 & Nebenpositionen deutlich verstärkt (blau/gelb)
+- [x] Hoch-/Runterstufen gefixt (Case-Sensitivity-Bug In-Memory-DB)
+- [x] Herunterstufen: ≥22 statt >22 (nach dem 22. Geburtstag gesperrt)
+- [x] Spieler-Verteilung: Round-Robin pro Positionsgruppe (keine Duplizierung)
+- [x] Team-Zuordnung & Projektion: Alter am Saison-Stichtag (1.1./1.7.)
+- [x] Ausberufung: 100k–2Mio MW, ≥6 Monate, nie arbeitslos
+- [x] Gewinn/Verlust: Kauf-Transfer beim Anlegen, Spielername-Fix, WSC-Links
+- [x] Duplikat-Prüfung: WSC-ID + Name/Geburtstag, inkl. verkaufter Spieler
+- [x] Duplikat-Update: Reaktivierung (deletedAt/sellPrice → null)
+- [x] Verkaufen-Modal statt prompt() (Electron-Kompatibilität)
+- [x] wsch-api.js: IIFE-Fix (kein SyntaxError mit contextBridge)
+- [x] Finanzprognose: Jugend/Erste + Heim/Auswärts + Spieltag-Logik
+- [x] WSC-Spieler-ID: neues Attribut, Links zu websoccer.ch
+- [x] WSC-Links öffnen im externen Browser (shell.openExternal)
+- [x] Projektion: getrennte Formationen pro Saison & Team (0–3)
+- [x] 11-Spieler-Indikator (grün/rot) im Formation-Selector
+- [x] Formation-Selector breiter (eine Zeile, nowrap)
+- [x] Live-Update der Projektionen gefixt (onchange + String-Konkat)
+- [x] Umbenennung: „WSC Helper Tool"
 
 ## Erledigt (Session 2026-05-05)
-- [x] Source-Dateien aus dist/ wiederhergestellt (DB, Handler, Renderer)
-- [x] Spieler erscheinen in Mannschafts-Tabs (renderAllTabs Fix)
-- [x] Taktische Formationsansicht (Pitch horizontal, TW links)
-- [x] Promote/Demote mit Regeln (Hoch: immer, Runter: ≤22J & MW ≤5M)
-- [x] Verteidigung LV→IV→RV sortiert
-- [x] Leere Spalten ausgeblendet (DM=0, ZM=0, OM=0)
-- [x] Multi-Position: Spieler in allen passenden Spalten
-- [x] Schattierung: HP1=weiß, HP2=bläulich, NP=gelb
-- [x] Pitch-Höhe dynamisch
+- [x] Source-Dateien aus dist/ wiederhergestellt
+- [x] Spieler in Mannschafts-Tabs, Formationsansicht, Multi-Position
+- [x] Promote/Demote, leere Spalten ausblenden, Pitch-Höhe dynamisch
 
-## Potenzielle nächste Schritte
+## Kurzfristig
+- [ ] Formation-Validierung: Warnung bei ≠11 Spielern (statt nur Indikator)
 - [ ] Daten persistieren (aktuell In-Memory-DB, nach Neustart leer)
+- [ ] Tastatur-Shortcuts (Enter in Modals, Tab-Wechsel)
+
+## Mittelfristig
 - [ ] Spielstatistiken & Match-Erfassung UI
-- [ ] Saison-Management ausbauen
+- [ ] Saison-Management ausbauen (Spielplan, Ergebnisse)
+- [ ] Spielereditor: Alle Felder bearbeitbar (nicht nur MW + Positionen)
+- [ ] Daten-Export/Import (JSON/CSV)
+
+## Langfristig
 - [ ] Responsive Optimierungen für kleine Bildschirme
 - [ ] Dark Mode
+- [ ] Mehrere Vereine: bessere Übersicht & Vergleich
+- [ ] Automatische Alters-Updates bei Saisonwechsel

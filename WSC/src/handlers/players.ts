@@ -39,6 +39,7 @@ export function registerPlayerHandlers(): void {
         mainPosition2?: string | null;
         sidePosition1?: string | null;
         sidePosition2?: string | null;
+        wscPlayerId?: number | null;
       }
     ) => {
       const firstName = payload.firstName.trim();
@@ -52,6 +53,7 @@ export function registerPlayerHandlers(): void {
       const mainPosition2 = payload.mainPosition2?.trim() || null;
       const sidePosition1 = payload.sidePosition1?.trim() || null;
       const sidePosition2 = payload.sidePosition2?.trim() || null;
+      const wscPlayerId = payload.wscPlayerId ? Number(payload.wscPlayerId) : null;
 
       if (!firstName || !lastName || !birthDate || !purchaseDate) {
         throw new Error(
@@ -77,8 +79,8 @@ export function registerPlayerHandlers(): void {
       const stmt = db.prepare(
         `INSERT INTO players
         (id, clubId, firstName, lastName, birthDate, marketValue, purchaseDate, wasUnemployed, purchasePrice,
-         mainPosition1, mainPosition2, sidePosition1, sidePosition2, createdAt, deletedAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         mainPosition1, mainPosition2, sidePosition1, sidePosition2, wscPlayerId, createdAt, deletedAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       stmt.run(
         id,
@@ -94,9 +96,28 @@ export function registerPlayerHandlers(): void {
         mainPosition2,
         sidePosition1,
         sidePosition2,
+        wscPlayerId,
         createdAt,
         null
       );
+
+      // Record purchase transfer for financial tracking
+      if (purchasePrice > 0) {
+        const transferId = createId("transfer");
+        const transferStmt = db.prepare(
+          `INSERT INTO transfers (id, playerId, clubId, transferType, price, transferDate, createdAt)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`
+        );
+        transferStmt.run(
+          transferId,
+          id,
+          payload.clubId,
+          "purchase",
+          purchasePrice,
+          purchaseDate,
+          createdAt
+        );
+      }
 
       const positions = calculateVirtualPositions(
         mainPosition1,
@@ -120,10 +141,101 @@ export function registerPlayerHandlers(): void {
         mainPosition2,
         sidePosition1,
         sidePosition2,
+        wscPlayerId,
         createdAt,
         deletedAt: null,
         age: calculateAge(birthDate),
         positions,
+      };
+    }
+  );
+
+  // Duplicate check: by wscPlayerId or by name+birthDate
+  ipcMain.handle(
+    "players:find-duplicate",
+    (_event, payload: { clubId: string; wscPlayerId?: number | null; firstName: string; lastName: string; birthDate: string }) => {
+      const allPlayers = db
+        .prepare(`SELECT id, firstName, lastName, birthDate, wscPlayerId FROM players`)
+        .all(payload.clubId) as any[];
+
+      // Search by WSC-ID first (if provided)
+      if (payload.wscPlayerId) {
+        const matchById = allPlayers.find((p) => p.wscPlayerId === payload.wscPlayerId);
+        if (matchById) return matchById;
+      }
+
+      // Fallback: search by name + birthDate (always)
+      const matchByName = allPlayers.find(
+        (p) =>
+          p.firstName.toLowerCase() === payload.firstName.toLowerCase() &&
+          p.lastName.toLowerCase() === payload.lastName.toLowerCase() &&
+          p.birthDate === payload.birthDate
+      );
+      return matchByName || null;
+    }
+  );
+
+  // Update existing player with new data
+  ipcMain.handle(
+    "players:update-existing",
+    (_event, payload: {
+      playerId: string;
+      clubId: string;
+      firstName: string;
+      lastName: string;
+      birthDate: string;
+      purchaseDate: string;
+      marketValue: number;
+      purchasePrice: number;
+      wasUnemployed: boolean;
+      mainPosition1: string;
+      mainPosition2?: string | null;
+      sidePosition1?: string | null;
+      sidePosition2?: string | null;
+      wscPlayerId?: number | null;
+    }) => {
+      const firstName = payload.firstName.trim();
+      const lastName = payload.lastName.trim();
+      const birthDate = payload.birthDate.trim();
+      const marketValue = Number(payload.marketValue);
+      const purchaseDate = payload.purchaseDate.trim();
+      const wasUnemployed = payload.wasUnemployed ? 1 : 0;
+      const purchasePrice = Number(payload.purchasePrice);
+      const mainPosition1 = payload.mainPosition1.trim();
+      const mainPosition2 = payload.mainPosition2?.trim() || null;
+      const sidePosition1 = payload.sidePosition1?.trim() || null;
+      const sidePosition2 = payload.sidePosition2?.trim() || null;
+      const wscPlayerId = payload.wscPlayerId ? Number(payload.wscPlayerId) : null;
+
+      const stmt = db.prepare(
+        `UPDATE players SET firstName = ?, lastName = ?, birthDate = ?,
+          marketValue = ?, purchaseDate = ?, wasUnemployed = ?, purchasePrice = ?,
+          mainPosition1 = ?, mainPosition2 = ?, sidePosition1 = ?, sidePosition2 = ?,
+          wscPlayerId = ?, sellPrice = NULL, deletedAt = NULL
+          WHERE id = ?`
+      );
+      stmt.run(
+        firstName, lastName, birthDate,
+        marketValue, purchaseDate, wasUnemployed, purchasePrice,
+        mainPosition1, mainPosition2, sidePosition1, sidePosition2,
+        wscPlayerId,
+        payload.playerId
+      );
+
+      const row = db
+        .prepare(`SELECT id, clubId, firstName, lastName, birthDate, marketValue,
+          purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
+          sidePosition1, sidePosition2, createdAt, deletedAt, wscPlayerId
+          FROM players WHERE id = ?`)
+        .get(payload.playerId);
+
+      return {
+        ...(row as any),
+        age: calculateAge((row as any).birthDate),
+        positions: calculateVirtualPositions(
+          (row as any).mainPosition1, (row as any).mainPosition2,
+          (row as any).sidePosition1, (row as any).sidePosition2
+        ),
       };
     }
   );
@@ -157,7 +269,7 @@ export function registerPlayerHandlers(): void {
           purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
           sidePosition1, sidePosition2, createdAt, deletedAt
           FROM players WHERE clubId = ? AND deletedAt IS NULL AND
-          ((strftime('%Y', 'now') - strftime('%Y', birthDate)) > 22 OR marketValue >= 5000000)`
+          ((strftime('%Y', 'now') - strftime('%Y', birthDate)) >= 22 OR marketValue >= 5000000)`
       )
       .all(clubId);
 
@@ -180,7 +292,7 @@ export function registerPlayerHandlers(): void {
           purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
           sidePosition1, sidePosition2, createdAt, deletedAt
           FROM players WHERE clubId = ? AND deletedAt IS NULL AND
-          ((strftime('%Y', 'now') - strftime('%Y', birthDate)) <= 22 AND marketValue < 5000000)`
+          ((strftime('%Y', 'now') - strftime('%Y', birthDate)) < 22 AND marketValue < 5000000)`
       )
       .all(clubId);
 
@@ -231,6 +343,8 @@ export function registerPlayerHandlers(): void {
         "UPDATE clubs SET accountBalance = accountBalance + ? WHERE id = ?"
       );
       balanceStmt.run(sellPrice, payload.clubId);
+
+      return { success: true };
     }
   );
 

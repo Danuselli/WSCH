@@ -1,4 +1,4 @@
-import { BrowserWindow, app, ipcMain } from "electron";
+import { BrowserWindow, app, ipcMain, shell } from "electron";
 import { join } from "node:path";
 import { platform } from "node:os";
 import { initializeDatabase, closeDatabase } from "./db/database";
@@ -34,6 +34,11 @@ ipcMain.handle("app:get-info", () => {
     version: app.getVersion(),
     platform: platform(),
   };
+});
+
+// Open URL in external browser
+ipcMain.handle("app:open-external", (_event, url: string) => {
+  shell.openExternal(url);
 });
 
 app.whenReady().then(() => {

@@ -23,6 +23,7 @@ interface Player {
   mainPosition2: string | null;
   sidePosition1: string | null;
   sidePosition2: string | null;
+  wscPlayerId: number | null;
   createdAt: string;
   deletedAt: string | null;
   assignedTeam: string | null;
@@ -126,8 +127,9 @@ class MemoryDatabase {
             mainPosition2: (params[10] as string) || null,
             sidePosition1: (params[11] as string) || null,
             sidePosition2: (params[12] as string) || null,
-            createdAt: params[13] as string,
-            deletedAt: (params[14] as string) || null,
+            wscPlayerId: (params[13] as number) || null,
+            createdAt: params[14] as string,
+            deletedAt: (params[15] as string) || null,
             sellPrice: null,
             assignedTeam: null,
           };
@@ -186,26 +188,42 @@ class MemoryDatabase {
         } else if (sqlLower.includes("update clubs set name")) {
           const club = (self.collections.get("clubs") as Club[]).find((c) => c.id === params[1]);
           if (club) club.name = params[0] as string;
-        } else if (sqlLower.includes("update clubs set accountBalance")) {
+        } else if (sqlLower.includes("update clubs set accountbalance")) {
           const club = (self.collections.get("clubs") as Club[]).find((c) => c.id === params[1]);
           if (club) club.accountBalance += params[0] as number;
         } else if (sqlLower.includes("update players set")) {
           const playerId = params[params.length - 1] as string;
           const player = (self.collections.get("players") as Player[]).find((p) => p.id === playerId);
           if (player) {
-            if (sqlLower.includes("mainPosition1")) {
+            if (sqlLower.includes("firstname") && sqlLower.includes("lastname")) {
+              // Full update (duplicate found, re-activate player)
+              player.firstName = params[0] as string;
+              player.lastName = params[1] as string;
+              player.birthDate = params[2] as string;
+              player.marketValue = params[3] as number;
+              player.purchaseDate = params[4] as string;
+              player.wasUnemployed = params[5] as number;
+              player.purchasePrice = params[6] as number;
+              player.mainPosition1 = params[7] as string;
+              player.mainPosition2 = (params[8] as string) || null;
+              player.sidePosition1 = (params[9] as string) || null;
+              player.sidePosition2 = (params[10] as string) || null;
+              player.wscPlayerId = (params[11] as number) || null;
+              player.sellPrice = null;
+              player.deletedAt = null;
+            } else if (sqlLower.includes("mainposition1")) {
               player.mainPosition1 = params[0] as string;
               player.mainPosition2 = (params[1] as string) || null;
               player.sidePosition1 = (params[2] as string) || null;
               player.sidePosition2 = (params[3] as string) || null;
-            } else if (sqlLower.includes("marketValue")) {
+            } else if (sqlLower.includes("marketvalue")) {
               player.marketValue = params[0] as number;
-            } else if (sqlLower.includes("sellPrice")) {
+            } else if (sqlLower.includes("sellprice")) {
               player.sellPrice = params[0] as number;
               player.deletedAt = params[1] as string;
-            } else if (sqlLower.includes("deletedAt")) {
+            } else if (sqlLower.includes("deletedat") && !sqlLower.includes("sellprice")) {
               player.deletedAt = params[0] as string;
-            } else if (sqlLower.includes("assignedTeam")) {
+            } else if (sqlLower.includes("assignedteam")) {
               player.assignedTeam = params[0] as string;
             }
           }
@@ -227,30 +245,39 @@ class MemoryDatabase {
           const now = new Date();
           const currentYear = now.getFullYear();
           let result = (self.collections.get("players") as Player[]).filter(
-            (p) => p.clubId === clubId && p.deletedAt === null
+            (p) => p.clubId === clubId
           );
+          // Only exclude deleted players when the SQL explicitly requests it
+          if (sqlLower.includes("deletedat is null")) {
+            result = result.filter((p) => p.deletedAt === null);
+          }
 
-          const calculateAge = (birthDate: string): number => {
+          // Age at current season start (1.1. or 1.7.) – players age into
+          // the first team only at season boundaries, not mid-season.
+          const seasonStart = new Date(currentYear, now.getMonth() < 6 ? 0 : 6, 1);
+
+          const calculateAge = (birthDate: string, referenceDate?: Date): number => {
+            const ref = referenceDate || now;
             const birth = new Date(birthDate);
-            let age = currentYear - birth.getFullYear();
-            const monthDiff = now.getMonth() - birth.getMonth();
-            if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birth.getDate())) age--;
+            let age = ref.getFullYear() - birth.getFullYear();
+            const monthDiff = ref.getMonth() - birth.getMonth();
+            if (monthDiff < 0 || (monthDiff === 0 && ref.getDate() < birth.getDate())) age--;
             return age;
           };
 
-          if (sqlLower.includes("> 22")) {
+          if (sqlLower.includes(">= 22")) {
             result = result.filter((p) => {
               if (p.assignedTeam === "first") return true;
               if (p.assignedTeam === "youth") return false;
-              const age = calculateAge(p.birthDate);
-              return age > 22 || p.marketValue >= 5000000;
+              const age = calculateAge(p.birthDate, seasonStart);
+              return age >= 22 || p.marketValue >= 5000000;
             });
-          } else if (sqlLower.includes("<= 22")) {
+          } else if (sqlLower.includes("< 22")) {
             result = result.filter((p) => {
               if (p.assignedTeam === "youth") return true;
               if (p.assignedTeam === "first") return false;
-              const age = calculateAge(p.birthDate);
-              return age <= 22 && p.marketValue < 5000000;
+              const age = calculateAge(p.birthDate, seasonStart);
+              return age < 22 && p.marketValue < 5000000;
             });
           }
 

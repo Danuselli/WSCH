@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>WSCH Football Manager</title>
+    <title>WSC Helper Tool</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <div class="app-container">
       <header class="app-header">
         <div class="header-content">
-          <h1>WSCH Football Manager</h1>
+          <h1>WSC Helper Tool</h1>
           <div class="club-selector">
             <label for="club-select">Verein:</label>
             <select id="club-select"></select>
@@ -103,6 +103,10 @@
                 <input type="checkbox" id="player-was-unemployed" />
                 <label for="player-was-unemployed">War arbeitslos</label>
               </div>
+              <div class="form-group">
+                <label>WSC-Spieler-ID (optional):</label>
+                <input type="number" id="player-wsc-id" placeholder="z.B. 49264" />
+              </div>
             </div>
             <button class="btn-primary" id="add-player-btn">Spieler hinzufügen</button>
           </div>
@@ -192,13 +196,31 @@
               <label>Aktueller Kontostand (€):</label>
               <input type="number" id="proj-current-balance" placeholder="0" />
             </div>
-            <div class="form-group">
-              <label>Heim-Spieleinnahmen pro Spiel (€):</label>
-              <input type="number" id="proj-home-revenue" placeholder="0" />
+            <h4 style="margin:12px 0 8px;">Jugendmannschaft</h4>
+            <div class="form-grid" style="grid-template-columns: 1fr 1fr;">
+              <div class="form-group">
+                <label>Heim pro Spiel (€):</label>
+                <input type="number" id="proj-youth-home" placeholder="0" />
+              </div>
+              <div class="form-group">
+                <label>Auswärts pro Spiel (€):</label>
+                <input type="number" id="proj-youth-away" placeholder="0" />
+              </div>
             </div>
-            <div class="form-group">
-              <label>Auswärts-Spieleinnahmen pro Spiel (€):</label>
-              <input type="number" id="proj-away-revenue" placeholder="0" />
+            <h4 style="margin:12px 0 8px;">Erste Mannschaft</h4>
+            <div class="form-grid" style="grid-template-columns: 1fr 1fr;">
+              <div class="form-group">
+                <label>Heim pro Spiel (€):</label>
+                <input type="number" id="proj-first-home" placeholder="0" />
+              </div>
+              <div class="form-group">
+                <label>Auswärts pro Spiel (€):</label>
+                <input type="number" id="proj-first-away" placeholder="0" />
+              </div>
+            </div>
+            <div class="form-group checkbox">
+              <input type="checkbox" id="proj-next-home" checked />
+              <label for="proj-next-home">Nächste Runde ist Heim</label>
             </div>
             <div class="form-group">
               <label>Zielkontostand (€):</label>
@@ -240,6 +262,23 @@
         <div class="modal-actions">
           <button class="btn-primary" id="create-club-btn">Erstellen</button>
           <button class="btn-secondary" id="cancel-club-btn">Abbrechen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SELL MODAL -->
+    <div class="modal" id="sell-modal" style="display: none">
+      <div class="modal-content">
+        <span class="modal-close">&times;</span>
+        <h3>Spieler verkaufen</h3>
+        <p id="sell-player-name" style="font-weight:600; margin-bottom:12px;"></p>
+        <div class="form-group">
+          <label>Verkaufspreis (€):</label>
+          <input type="number" id="sell-price-input" placeholder="0" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn-primary" id="sell-confirm-btn">Verkaufen</button>
+          <button class="btn-secondary" id="sell-cancel-btn">Abbrechen</button>
         </div>
       </div>
     </div>

@@ -13,7 +13,13 @@ const state = {
   appInfo: null,
   formationFirstTeam: "4n-2-3-1-2",
   formationYouthTeam: "4n-2-3-1-2",
-  formationProjection: "4n-2-3-1-2",
+  // Per-season projections (index 0–3 = season +1 … +4)
+  formationProjection: [
+    { first: "4n-2-3-1-2", youth: "4n-2-3-1-2" },
+    { first: "4n-2-3-1-2", youth: "4n-2-3-1-2" },
+    { first: "4n-2-3-1-2", youth: "4n-2-3-1-2" },
+    { first: "4n-2-3-1-2", youth: "4n-2-3-1-2" },
+  ],
 };
 
 // Formation position aliases
@@ -82,6 +88,18 @@ function parseFormationKey(key) {
   return { def: parts[0], dm: parts[1], cm: parts[2], om: parts[3], att: parts[4] };
 }
 
+/** Count total slots (including TW) */
+function countFormationSlots(key) {
+  const cols = getFormationColumns(key);
+  let total = 0;
+  for (const col of cols) total += col.length;
+  return total;
+}
+
+function isFormationComplete(key) {
+  return countFormationSlots(key) === 11;
+}
+
 function getFormationColumns(key) {
   const cfg = parseFormationKey(key);
   return [
@@ -118,26 +136,56 @@ function getPositionMatchType(player, pos) {
   return null;
 }
 
-/** Group ALL players into formation columns. Players appear in ALL matching slots with matchType. */
+/**
+ * Group players into formation columns.
+ * Within a column, slots with the SAME position label (e.g. IV, IV) share
+ * players round-robin by market value: highest MW → leftmost, 2nd → next, etc.
+ * Slots with DIFFERENT labels (e.g. LV, IV, RV) are independent.
+ */
 function groupPlayersByPosition(players, formationKey) {
   const columns = getFormationColumns(formationKey);
   const result = [];
 
   for (const colSlots of columns) {
-    for (const slot of colSlots) {
-      const matched = [];
+    // Group slot indices by their position label
+    const labelToSlotIndices = new Map();
+    for (let i = 0; i < colSlots.length; i++) {
+      const label = colSlots[i];
+      if (!labelToSlotIndices.has(label)) {
+        labelToSlotIndices.set(label, []);
+      }
+      labelToSlotIndices.get(label).push(i);
+    }
+
+    // Build per-slot player arrays (empty initially)
+    const slotPlayers = colSlots.map(() => []);
+
+    // For each distinct label, collect matches & distribute round-robin
+    for (const [label, slotIndices] of labelToSlotIndices) {
+      const allMatches = [];
       for (const p of players) {
-        const mt = getPositionMatchType(p, slot);
+        const mt = getPositionMatchType(p, label);
         if (mt) {
-          matched.push({ player: p, matchType: mt });
+          allMatches.push({ player: p, matchType: mt });
         }
       }
-      // Sort: primary first, then secondary, then side; each group by market value desc
+
+      // Sort: primary → secondary → side; each group by marketValue desc
       const order = { primary: 0, secondary: 1, side: 2 };
-      matched.sort((a, b) =>
+      allMatches.sort((a, b) =>
         order[a.matchType] - order[b.matchType] || (b.player.marketValue || 0) - (a.player.marketValue || 0)
       );
-      result.push({ slot, players: matched });
+
+      // Round-robin: highest MW → leftmost slot, 2nd → next slot, …
+      const n = slotIndices.length;
+      for (let i = 0; i < allMatches.length; i++) {
+        const slotIdx = slotIndices[i % n];
+        slotPlayers[slotIdx].push(allMatches[i]);
+      }
+    }
+
+    for (let i = 0; i < colSlots.length; i++) {
+      result.push({ slot: colSlots[i], players: slotPlayers[i] });
     }
   }
   return result;
@@ -189,8 +237,55 @@ function buildFormationHTML(groups, formationKey, teamLabel, teamType) {
   return html;
 }
 
+function handleFormationChange(select) {
+  try {
+    const prefix = select.dataset.fs;
+    const part = select.dataset.fsPart;
+    const value = select.value;
+
+    const keyMap = { first: "formationFirstTeam", youth: "formationYouthTeam" };
+    const stateKey = keyMap[prefix];
+    if (stateKey) {
+      const currentKey = state[stateKey];
+      const parts = currentKey.split("-");
+      const partIdx = { def: 0, dm: 1, cm: 2, om: 3, att: 4 }[part];
+      if (partIdx === undefined) return;
+      parts[partIdx] = value;
+      state[stateKey] = parts.join("-");
+      if (prefix === "first") renderFirstTeam();
+      else if (prefix === "youth") renderYouthTeam();
+      return;
+    }
+
+    const projMatch = prefix.match(/^proj-(\d)-(first|youth)$/);
+    if (projMatch) {
+      const seasonIdx = parseInt(projMatch[1]);
+      const team = projMatch[2];
+      if (seasonIdx >= 0 && seasonIdx < 4) {
+        const proj = state.formationProjection[seasonIdx];
+        if (!proj) return;
+        const currentKey = proj[team];
+        const parts = currentKey.split("-");
+        const partIdx = { def: 0, dm: 1, cm: 2, om: 3, att: 4 }[part];
+        if (partIdx === undefined) return;
+        parts[partIdx] = value;
+        proj[team] = parts.join("-");
+        setStatus(`Prognose S${seasonIdx+1} ${team}: ${proj[team]}`, "success");
+        refreshCurrentTab();
+      }
+      return;
+    }
+  } catch (err) {
+    setStatus("Formation error: " + err.message, "error");
+  }
+}
+
 function buildFormationSelector(prefix, currentKey) {
   const cfg = parseFormationKey(currentKey);
+  const slots = countFormationSlots(currentKey);
+  const complete = slots === 11;
+  const indicator = `<span class="formation-11-indicator ${complete ? "is-11" : "not-11"}" title="${slots} Feldspieler (${complete ? "komplett" : "unvollständig"})">● ${slots}</span>`;
+
   const defOpts = Object.keys(FORMATION_DEF).map(k =>
     `<option value="${k}" ${currentKey.startsWith(k + "-") ? "selected" : ""}>${FORMATION_DEF_LABELS[k] || k}</option>`).join("");
   const dmOpts = [0,1,2,3].map(n => `<option value="${n}" ${cfg.dm === String(n) ? "selected" : ""}>${n} DM</option>`).join("");
@@ -198,12 +293,14 @@ function buildFormationSelector(prefix, currentKey) {
     `<option value="${k}" ${cfg.cm === k ? "selected" : ""}>${FORMATION_CM_LABELS[k] || k}</option>`).join("");
   const omOpts = [0,1,2,3].map(n => `<option value="${n}" ${cfg.om === String(n) ? "selected" : ""}>${n} OM</option>`).join("");
   const attOpts = [1,2,3].map(n => `<option value="${n}" ${cfg.att === String(n) ? "selected" : ""}>${n} MS</option>`).join("");
+
   return `<div class="formation-selector">
-    <label>Abwehr <select data-fs="${prefix}" data-fs-part="def">${defOpts}</select></label>
-    <label>DM <select data-fs="${prefix}" data-fs-part="dm">${dmOpts}</select></label>
-    <label>ZM <select data-fs="${prefix}" data-fs-part="cm">${cmOpts}</select></label>
-    <label>OM <select data-fs="${prefix}" data-fs-part="om">${omOpts}</select></label>
-    <label>Sturm <select data-fs="${prefix}" data-fs-part="att">${attOpts}</select></label>
+    <label>Abwehr <select data-fs="${prefix}" data-fs-part="def" onchange="handleFormationChange(this)">${defOpts}</select></label>
+    <label>DM <select data-fs="${prefix}" data-fs-part="dm" onchange="handleFormationChange(this)">${dmOpts}</select></label>
+    <label>ZM <select data-fs="${prefix}" data-fs-part="cm" onchange="handleFormationChange(this)">${cmOpts}</select></label>
+    <label>OM <select data-fs="${prefix}" data-fs-part="om" onchange="handleFormationChange(this)">${omOpts}</select></label>
+    <label>Sturm <select data-fs="${prefix}" data-fs-part="att" onchange="handleFormationChange(this)">${attOpts}</select></label>
+    ${indicator}
   </div>`;
 }
 
@@ -213,23 +310,15 @@ function buildFormationSelector(prefix, currentKey) {
 
 async function loadClubs() {
   try {
-    console.log("Loading clubs...");
     state.clubs = await window.wsch.getAllClubs();
-    console.log("Clubs loaded:", state.clubs);
-    console.log("Clubs length:", state.clubs.length);
-    console.log("Active club ID:", state.activeClubId);
-
     renderClubSelector();
 
     if (state.clubs.length > 0) {
-      console.log("Clubs found, count:", state.clubs.length);
       if (!state.activeClubId) {
         state.activeClubId = state.clubs[0].id;
-        console.log("✓ Active club set to:", state.activeClubId);
         await loadClubData();
       }
     } else {
-      console.warn("No clubs found!");
       setStatus("Keine Vereine vorhanden. Bitte füge einen hinzu.", "error");
     }
   } catch (error) {
@@ -374,46 +463,74 @@ async function addPlayer() {
   const sidePosition1 = document.getElementById("player-side-pos-1").value || undefined;
   const sidePosition2 = document.getElementById("player-side-pos-2").value || undefined;
   const wasUnemployed = document.getElementById("player-was-unemployed").checked;
+  const wscPlayerId = Number(document.getElementById("player-wsc-id").value) || null;
 
   if (!firstName || !lastName || !birthDate || !purchaseDate || !mainPosition1) {
     setStatus("Alle erforderlichen Felder müssen ausgefüllt werden", "error");
-    console.error("Missing fields:", { firstName, lastName, birthDate, purchaseDate, mainPosition1 });
     return;
   }
 
+  const playerData = {
+    clubId: state.activeClubId, firstName, lastName, birthDate, purchaseDate,
+    marketValue, purchasePrice, mainPosition1, mainPosition2,
+    sidePosition1, sidePosition2, wasUnemployed, wscPlayerId
+  };
+
   try {
+    setStatus("Prüfe auf Duplikate...");
+
+    // Check for existing player
+    const duplicate = await window.wsch.findDuplicatePlayer({
+      clubId: state.activeClubId,
+      wscPlayerId,
+      firstName,
+      lastName,
+      birthDate
+    });
+
+    if (duplicate) {
+      const dupInfo = duplicate.wscPlayerId
+        ? `WSC-ID ${duplicate.wscPlayerId}: ${duplicate.firstName} ${duplicate.lastName} (${duplicate.birthDate})`
+        : `${duplicate.firstName} ${duplicate.lastName} (${duplicate.birthDate})`;
+
+      const action = confirm(
+        `Ein ähnlicher Spieler existiert bereits:\n\n${dupInfo}\n\n` +
+        `Ist das derselbe Spieler?\n\n` +
+        `[OK] = Vorhandenen Spieler aktualisieren\n[Abbrechen] = Trotzdem neuen Spieler anlegen`
+      );
+
+      if (action) {
+        // Update existing player
+        setStatus("Aktualisiere vorhandenen Spieler...");
+        const updated = await window.wsch.updateExistingPlayer({
+          playerId: duplicate.id,
+          ...playerData
+        });
+
+        if (!updated) {
+          setStatus("Fehler: Leere Antwort vom Server", "error");
+          return;
+        }
+
+        // Replace in local state
+        const idx = state.players.findIndex(p => p.id === duplicate.id);
+        if (idx >= 0) {
+          state.players[idx] = updated;
+        } else {
+          state.players.push(updated);
+        }
+
+        clearPlayerForm();
+        renderAllTabs();
+        setStatus(`Spieler "${updated.firstName} ${updated.lastName}" aktualisiert`, "success");
+        return;
+      }
+      // Fall through to create new
+    }
+
+    // Create new player
     setStatus("Spieler wird hinzugefügt...");
-    console.log("Calling window.wsch.createPlayer with:", {
-      clubId: state.activeClubId,
-      firstName,
-      lastName,
-      birthDate,
-      purchaseDate,
-      marketValue,
-      purchasePrice,
-      mainPosition1,
-      mainPosition2,
-      sidePosition1,
-      sidePosition2,
-      wasUnemployed
-    });
-
-    const newPlayer = await window.wsch.createPlayer({
-      clubId: state.activeClubId,
-      firstName,
-      lastName,
-      birthDate,
-      purchaseDate,
-      marketValue,
-      purchasePrice,
-      mainPosition1,
-      mainPosition2,
-      sidePosition1,
-      sidePosition2,
-      wasUnemployed
-    });
-
-    console.log("Player created:", newPlayer);
+    const newPlayer = await window.wsch.createPlayer(playerData);
 
     if (!newPlayer) {
       setStatus("Fehler: Leere Antwort vom Server", "error");
@@ -442,6 +559,7 @@ function clearPlayerForm() {
   document.getElementById("player-side-pos-1").value = "";
   document.getElementById("player-side-pos-2").value = "";
   document.getElementById("player-was-unemployed").checked = false;
+  document.getElementById("player-wsc-id").value = "";
 }
 
 async function deletePlayer(playerId) {
@@ -457,21 +575,37 @@ async function deletePlayer(playerId) {
   }
 }
 
-async function sellPlayer(playerId) {
+let pendingSellPlayerId = null;
+
+function openSellModal(playerId) {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player) return;
+  pendingSellPlayerId = playerId;
+  document.getElementById("sell-player-name").textContent = `${player.firstName} ${player.lastName}`;
+  document.getElementById("sell-price-input").value = player.marketValue || 0;
+  openModal("sell-modal");
+  document.getElementById("sell-price-input").focus();
+  document.getElementById("sell-price-input").select();
+}
+
+async function confirmSell() {
+  const playerId = pendingSellPlayerId;
+  if (!playerId) return;
+
   const player = state.players.find((p) => p.id === playerId);
   if (!player) return;
 
-  const sellPrice = prompt(`Verkaufspreis für ${player.firstName} ${player.lastName}:`, player.marketValue);
-  if (sellPrice === null) return;
-
-  const price = Number(sellPrice);
+  const price = Number(document.getElementById("sell-price-input").value);
   if (isNaN(price) || price < 0) {
     setStatus("Ungültiger Preis", "error");
     return;
   }
 
+  closeModal("sell-modal");
+  pendingSellPlayerId = null;
+
   try {
-    await window.wsch.sellPlayer({
+    const result = await window.wsch.sellPlayer({
       playerId,
       sellPrice: price,
       clubId: state.activeClubId
@@ -480,13 +614,24 @@ async function sellPlayer(playerId) {
     renderAllTabs();
     setStatus(`Spieler verkauft für ${formatCurrency(price)}`, "success");
   } catch (error) {
+    console.error("[sellPlayer] Error:", error);
     setStatus(`Fehler beim Verkauf: ${error.message}`, "error");
   }
 }
 
+function cancelSell() {
+  pendingSellPlayerId = null;
+  closeModal("sell-modal");
+}
+
+async function sellPlayer(playerId) {
+  // Replaced by modal flow – kept for backwards compat
+  openSellModal(playerId);
+}
+
 function canBeDemoted(player) {
   if (!player) return { ok: false, reason: "Spieler nicht gefunden." };
-  if (player.age > 22) return { ok: false, reason: `Alter ${player.age} > 22 – keine Rückstufung möglich.` };
+  if (player.age >= 22) return { ok: false, reason: `Alter ${player.age} ≥ 22 – keine Rückstufung möglich.` };
   if (player.marketValue > 5000000) return { ok: false, reason: `Marktwert ${formatCurrency(player.marketValue)} > 5 Mio. – keine Rückstufung.` };
   return { ok: true, reason: "" };
 }
@@ -623,7 +768,7 @@ function renderPlayersList() {
       <td>${formatCurrency(player.marketValue)}</td>
       <td>
         <button class="btn-small" onclick="editPlayerModal('${player.id}')">Bearbeiten</button>
-        <button class="btn-small" onclick="sellPlayer('${player.id}')">Verkaufen</button>
+        <button class="btn-small" onclick="openSellModal('${player.id}')">Verkaufen</button>
         <button class="btn-small btn-danger" onclick="deletePlayer('${player.id}')">Löschen</button>
       </td>
     </tr>
@@ -738,18 +883,40 @@ async function initApp() {
       const prefix = e.target.dataset.fs;
       const part = e.target.dataset.fsPart;
       const value = e.target.value;
-      const keyMap = { first: "formationFirstTeam", youth: "formationYouthTeam", proj: "formationProjection" };
+      setStatus(`Formation change: ${prefix}.${part}=${value}`, "ok");
+      const keyMap = { first: "formationFirstTeam", youth: "formationYouthTeam" };
       const stateKey = keyMap[prefix];
-      if (!stateKey) return;
-      const currentKey = state[stateKey];
-      const parts = currentKey.split("-");
-      const partIdx = { def: 0, dm: 1, cm: 2, om: 3, att: 4 }[part];
-      if (partIdx === undefined) return;
-      parts[partIdx] = value;
-      state[stateKey] = parts.join("-");
-      if (prefix === "first") renderFirstTeam();
-      else if (prefix === "youth") renderYouthTeam();
-      else if (prefix === "proj") renderAllTabs();
+      if (stateKey) {
+        const currentKey = state[stateKey];
+        const parts = currentKey.split("-");
+        const partIdx = { def: 0, dm: 1, cm: 2, om: 3, att: 4 }[part];
+        if (partIdx === undefined) return;
+        parts[partIdx] = value;
+        state[stateKey] = parts.join("-");
+        if (prefix === "first") renderFirstTeam();
+        else if (prefix === "youth") renderYouthTeam();
+        return;
+      }
+
+      // Per-season projection: prefix = "proj-0-first", "proj-1-youth", etc.
+      const projMatch = prefix.match(/^proj-(\d)-(first|youth)$/);
+      if (projMatch) {
+        const seasonIdx = parseInt(projMatch[1]);
+        const team = projMatch[2];
+        if (seasonIdx >= 0 && seasonIdx < 4) {
+          const proj = state.formationProjection[seasonIdx];
+          if (!proj) return;
+          const currentKey = proj[team];
+          const parts = currentKey.split("-");
+          const partIdx = { def: 0, dm: 1, cm: 2, om: 3, att: 4 }[part];
+          if (partIdx === undefined) return;
+          parts[partIdx] = value;
+          proj[team] = parts.join("-");
+          setStatus(`Formation: ${team} S${seasonIdx+1} → ${proj[team]}`, "success");
+          refreshCurrentTab();
+        }
+        return;
+      }
     });
 
     // Club selector
@@ -770,6 +937,11 @@ async function initApp() {
     document.getElementById("modal-save-btn").addEventListener("click", savePlayerChanges);
     document.getElementById("cancel-club-btn").addEventListener("click", () => closeModal("club-modal"));
     document.getElementById("create-club-btn").addEventListener("click", createClub);
+    document.getElementById("sell-confirm-btn").addEventListener("click", confirmSell);
+    document.getElementById("sell-cancel-btn").addEventListener("click", cancelSell);
+    document.getElementById("sell-price-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") confirmSell();
+    });
 
     setStatus("App bereit", "success");
   } catch (error) {
@@ -803,7 +975,7 @@ async function renderPromotionCandidates() {
           <strong>${c.firstName} ${c.lastName}</strong><br>
           <small>Alter: ${c.age} Jahre | Beim Verein: ${c.monthsAtClub} Monate | Marktwert: ${formatCurrency(c.marketValue)}</small>
         </div>
-        <span class="promotion-countdown">${c.monthsAtClub < 12 ? "~" + (12 - c.monthsAtClub) + " Monate" : "Bereit!"}</span>
+        <span class="promotion-countdown">${c.monthsAtClub < 6 ? "~" + (6 - c.monthsAtClub) + " Monate" : "Bereit!"}</span>
       </div>
     `
       )
@@ -830,21 +1002,29 @@ async function renderProjection(seasonIndex, containerId) {
     const futureFirstTeam = [...firstTeamPlayers, ...promotedPlayers];
     const futureYouthTeam = youthTeamPlayers.filter(p => !promotedIds.has(p.id));
 
-    const firstGroups = groupPlayersByPosition(futureFirstTeam, state.formationProjection);
-    const youthGroups = groupPlayersByPosition(futureYouthTeam, state.formationProjection);
+    const proj = state.formationProjection[seasonIndex];
+    const firstKey = proj.first;
+    const youthKey = proj.youth;
+
+    const firstGroups = groupPlayersByPosition(futureFirstTeam, firstKey);
+    const youthGroups = groupPlayersByPosition(futureYouthTeam, youthKey);
+
+    const projFirstPrefix = "proj-" + seasonIndex + "-first";
+    const projYouthPrefix = "proj-" + seasonIndex + "-youth";
 
     container.innerHTML = `
       <h3>Saison ${projection.season}</h3>
-      ${buildFormationSelector("proj", state.formationProjection)}
       <div class="formation-dual">
         <div class="formation-col">
           <h4>Erste Mannschaft ${projection.promotions.length > 0 ? `<span class="promo-badge">+${projection.promotions.length} Aufsteiger</span>` : ""}</h4>
-          ${buildFormationHTML(firstGroups, state.formationProjection, "Erste Mannschaft", "")}
+          ${buildFormationSelector(projFirstPrefix, firstKey)}
+          ${buildFormationHTML(firstGroups, firstKey, "Erste Mannschaft", "")}
           ${promotedPlayers.length > 0 ? `<div class="promoted-list"><strong>Aufsteiger:</strong> ${promotedPlayers.map(p => `${p.firstName} ${p.lastName}`).join(", ")}</div>` : ""}
         </div>
         <div class="formation-col">
           <h4>Jugendmannschaft</h4>
-          ${buildFormationHTML(youthGroups, state.formationProjection, "Jugendmannschaft", "")}
+          ${buildFormationSelector(projYouthPrefix, youthKey)}
+          ${buildFormationHTML(youthGroups, youthKey, "Jugendmannschaft", "")}
         </div>
       </div>`;
   } catch (error) {
@@ -893,7 +1073,7 @@ async function renderFinancialSummary() {
         (r) => `
       <tr>
         <td>${formatDate(r.transferDate)}</td>
-        <td>${r.playerName}</td>
+        <td>${r.playerNameHtml || r.playerName}</td>
         <td>${r.transferType === "sale" ? "Verkauf" : "Kauf"}</td>
         <td>${formatCurrency(r.price)}</td>
         <td style="font-weight: 600; color: ${r.balance >= 0 ? "var(--success)" : "var(--danger)"};">${formatCurrency(r.balance)}</td>
@@ -906,30 +1086,57 @@ async function renderFinancialSummary() {
   }
 }
 
-async function calculateAccountProjection() {
+function calculateAccountProjection() {
   const currentBalance = Number(document.getElementById("proj-current-balance").value) || 0;
-  const homeRevenue = Number(document.getElementById("proj-home-revenue").value) || 0;
-  const awayRevenue = Number(document.getElementById("proj-away-revenue").value) || 0;
+  const youthHome = Number(document.getElementById("proj-youth-home").value) || 0;
+  const youthAway = Number(document.getElementById("proj-youth-away").value) || 0;
+  const firstHome = Number(document.getElementById("proj-first-home").value) || 0;
+  const firstAway = Number(document.getElementById("proj-first-away").value) || 0;
   const targetBalance = Number(document.getElementById("proj-target-balance").value) || 0;
+  const nextIsHome = document.getElementById("proj-next-home").checked;
 
-  if (homeRevenue === 0 && awayRevenue === 0) {
-    setStatus("Spieleinnahmen erforderlich", "error");
+  const deficit = targetBalance - currentBalance;
+  const resultBox = document.getElementById("projection-result");
+
+  if (deficit <= 0) {
+    resultBox.innerHTML = `<strong>Ziel bereits erreicht!</strong> (Kontostand: ${formatCurrency(currentBalance)})`;
+    resultBox.className = "result-box success";
     return;
   }
 
-  try {
-    const result = await window.wsch.getAccountProjection({
-      clubId: state.activeClubId,
-      currentBalance,
-      homeGameRevenue: homeRevenue,
-      awayGameRevenue: awayRevenue,
-      targetBalance
-    });
+  // Per Spieltag: both youth + first team, same home/away
+  const homeDay = youthHome + firstHome;
+  const awayDay = youthAway + firstAway;
 
-    const resultBox = document.getElementById("projection-result");
-    resultBox.textContent = result.message;
-    resultBox.className = "result-box " + (result.daysUntilTarget === 0 ? "success" : result.daysUntilTarget < 0 ? "error" : "");
-  } catch (error) {
-    setStatus(`Fehler: ${error.message}`, "error");
+  if (homeDay + awayDay <= 0) {
+    resultBox.innerHTML = "Keine Spieleinnahmen konfiguriert.";
+    resultBox.className = "result-box error";
+    return;
   }
+
+  // Simulate game days until target reached
+  let bal = currentBalance;
+  let days = 0;
+  const steps = [];
+  while (bal < targetBalance && days < 100) {
+    const isHome = nextIsHome ? (days % 2 === 0) : (days % 2 === 1);
+    const dayRev = isHome ? homeDay : awayDay;
+    bal += dayRev;
+    steps.push({ day: days + 1, type: isHome ? "Heim" : "Auswärts", revenue: dayRev, balance: bal });
+    days++;
+  }
+
+  let html = `<strong>Benötigt um ${formatCurrency(targetBalance)} zu erreichen:</strong><br><br>`;
+  html += `Aktuell: ${formatCurrency(currentBalance)} | Fehlend: ${formatCurrency(deficit)}<br>`;
+  html += `Pro Heim-Spieltag: ${formatCurrency(homeDay)} (Jugend ${formatCurrency(youthHome)} + Erste ${formatCurrency(firstHome)})<br>`;
+  html += `Pro Auswärts-Spieltag: ${formatCurrency(awayDay)} (Jugend ${formatCurrency(youthAway)} + Erste ${formatCurrency(firstAway)})<br>`;
+  html += `Start: ${nextIsHome ? "Heim" : "Auswärts"}<br><br>`;
+
+  html += `<strong>${days} Spieltage nötig:</strong><br>`;
+  for (const s of steps) {
+    html += `Spieltag ${s.day} (${s.type}): +${formatCurrency(s.revenue)} → ${formatCurrency(s.balance)}<br>`;
+  }
+
+  resultBox.innerHTML = html;
+  resultBox.className = "result-box";
 }

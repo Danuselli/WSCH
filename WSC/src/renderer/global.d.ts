@@ -22,6 +22,7 @@ type Player = {
   mainPosition2: string | null;
   sidePosition1: string | null;
   sidePosition2: string | null;
+  wscPlayerId: number | null;
   createdAt: string;
   deletedAt: string | null;
   age?: number;
@@ -111,6 +112,7 @@ declare global {
         mainPosition2?: string;
         sidePosition1?: string;
         sidePosition2?: string;
+        wscPlayerId?: number | null;
       }) => Promise<Player & { age: number; positions: string[] }>;
       getPlayersByClub: (clubId: string) => Promise<(Player & { age: number; positions: string[] })[]>;
       getFirstTeam: (clubId: string) => Promise<(Player & { age: number; positions: string[] })[]>;

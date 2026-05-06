@@ -1,8 +1,14 @@
-// Browser-compatible API client - replaces Electron preload
-const wsch = {};
+// Browser-compatible API client – only loads when NOT in Electron
+(function () {
+  if (typeof window.wsch !== "undefined") {
+    console.log("✓ WSCH API already provided by Electron preload");
+    return;
+  }
 
-// Helper to make HTTP API calls
-async function apiCall(channel, ...args) {
+  const wsch = {};
+
+  // Helper to make HTTP API calls
+  async function apiCall(channel, ...args) {
   try {
     const response = await fetch(`/api/ipc/${channel}`, {
       method: "POST",
@@ -25,6 +31,7 @@ async function apiCall(channel, ...args) {
 
 // App
 wsch.getInfo = () => apiCall("app:get-info");
+wsch.openExternal = (url) => apiCall("app:open-external", url);
 
 // Clubs
 wsch.getAllClubs = () => apiCall("clubs:get-all");
@@ -45,6 +52,8 @@ wsch.updatePlayerPositions = (payload) => apiCall("players:update-positions", pa
 wsch.updatePlayerMarketValue = (payload) => apiCall("players:update-market-value", payload);
 wsch.promotePlayerToFirstTeam = (payload) => apiCall("players:promote-to-first-team", payload);
 wsch.demotePlayerToYouth = (payload) => apiCall("players:demote-to-youth", payload);
+wsch.findDuplicatePlayer = (payload) => apiCall("players:find-duplicate", payload);
+wsch.updateExistingPlayer = (payload) => apiCall("players:update-existing", payload);
 
 // Seasons
 wsch.getOrCreateSeason = (clubId) => apiCall("seasons:get-or-create", clubId);
@@ -67,6 +76,8 @@ wsch.getFinancialSummary = (clubId) => apiCall("analytics:financial-summary", cl
 wsch.getAccountProjection = (payload) => apiCall("analytics:account-projection", payload);
 wsch.getPlayerStats = (playerId) => apiCall("analytics:player-stats", playerId);
 
-// Expose globally for renderer
+// Expose globally for browser usage
 window.wsch = wsch;
-console.log("✓ WSCH API loaded");
+console.log("✓ WSCH API (browser fallback) loaded");
+})();
+

@@ -3,6 +3,7 @@ import { contextBridge, ipcRenderer } from "electron";
 contextBridge.exposeInMainWorld("wsch", {
   // App
   getInfo: () => ipcRenderer.invoke("app:get-info"),
+  openExternal: (url: string) => ipcRenderer.invoke("app:open-external", url),
 
   // Clubs
   getAllClubs: () => ipcRenderer.invoke("clubs:get-all"),
@@ -23,6 +24,8 @@ contextBridge.exposeInMainWorld("wsch", {
   updatePlayerMarketValue: (payload: { playerId: string; newMarketValue: number }) => ipcRenderer.invoke("players:update-market-value", payload),
   promotePlayerToFirstTeam: (payload: { playerId: string }) => ipcRenderer.invoke("players:promote-to-first-team", payload),
   demotePlayerToYouth: (payload: { playerId: string }) => ipcRenderer.invoke("players:demote-to-youth", payload),
+  findDuplicatePlayer: (payload: any) => ipcRenderer.invoke("players:find-duplicate", payload),
+  updateExistingPlayer: (payload: any) => ipcRenderer.invoke("players:update-existing", payload),
 
   // Seasons
   getOrCreateSeason: (clubId: string) => ipcRenderer.invoke("seasons:get-or-create", clubId),

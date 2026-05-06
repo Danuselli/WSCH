@@ -1,7 +1,7 @@
 {
   "name": "wsch",
   "version": "0.1.0",
-  "description": "WSCH desktop app",
+  "description": "WSC Helper Tool",
   "main": "dist/main.js",
   "scripts": {
     "dev": "concurrently -k \"tsc -w\" \"wait-on dist/main.js && electron .\"",

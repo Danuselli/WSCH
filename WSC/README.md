@@ -1,4 +1,4 @@
-# WSCH Desktop App
+# WSC Helper Tool
 
 Desktop-App-Grundgeruest mit Electron und TypeScript.
 

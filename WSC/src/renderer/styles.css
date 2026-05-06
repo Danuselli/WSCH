@@ -532,10 +532,10 @@ textarea:focus {
 
 .formation-selector {
   display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 20px;
-  padding: 12px;
+  gap: 8px;
+  flex-wrap: nowrap;
+  margin-bottom: 16px;
+  padding: 8px 12px;
   background: var(--accent-soft);
   border-radius: 8px;
   align-items: center;
@@ -544,18 +544,40 @@ textarea:focus {
 .formation-selector label {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   color: var(--accent);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .formation-selector select {
-  padding: 6px 8px;
-  font-size: 0.85rem;
+  padding: 4px 6px;
+  font-size: 0.8rem;
   border-radius: 6px;
   border: 1px solid var(--line);
   background: var(--surface);
+  max-width: 130px;
+}
+
+/* 11-player indicator */
+.formation-11-indicator {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 12px;
+  white-space: nowrap;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.formation-11-indicator.is-11 {
+  background: #c8f7c5;
+  color: #1a5e1a;
+}
+.formation-11-indicator.not-11 {
+  background: #ffe0e0;
+  color: #8b2020;
 }
 
 .formation-empty {
@@ -696,13 +718,33 @@ textarea:focus {
 
 /* ── Position match type shading ── */
 .formation-player-h.fp-secondary {
-  background: #e8f0ff;
-  border-color: #b8d0f0;
+  background: #c3d9ff;
+  border-color: #5089d3;
+  box-shadow: 0 1px 4px rgba(59, 126, 196, 0.35);
+}
+
+.formation-player-h.fp-secondary .fp-name {
+  color: #1a3a6b;
+}
+
+.formation-player-h.fp-secondary .fp-value {
+  color: #3b6ec4;
+  font-weight: 600;
 }
 
 .formation-player-h.fp-side {
-  background: #fffde8;
-  border-color: #f0e8b8;
+  background: #fde68a;
+  border-color: #c49b0c;
+  box-shadow: 0 1px 4px rgba(180, 140, 20, 0.35);
+}
+
+.formation-player-h.fp-side .fp-name {
+  color: #6b4f1a;
+}
+
+.formation-player-h.fp-side .fp-value {
+  color: #9e7a0f;
+  font-weight: 600;
 }
 
 /* ── Promote/Demote action buttons on player cards ── */
