@@ -33,6 +33,7 @@
 
 ## Kurzfristig
 - [ ] Tastatur-Shortcuts (Enter in Modals, Tab-Wechsel)
+- [ ] DB-Reset-Funktion (frische DB ohne Testdaten für Shipping)
 
 ## Mittelfristig
 - [ ] Spielstatistiken & Match-Erfassung UI

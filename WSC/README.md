@@ -1,13 +1,41 @@
 # WSC Helper Tool
 
-Desktop-App-Grundgeruest mit Electron und TypeScript.
+Desktop-App für WSC-Vereinsmanagement mit Electron, TypeScript & SQLite.
 
-## MVP-Funktionen
+## Setup
 
-- Tab-Navigation: Dashboard, Teams, Spieler, Settings
-- Lokale Datenspeicherung als JSON im Electron UserData-Ordner
-- Teams anlegen und loeschen
-- Spieler anlegen, Team zuweisen/wechseln und loeschen
+```bash
+npm install
+npm run build
+npm start
+```
+
+## Datenbank
+
+- Persistente SQLite-Datenbank via **sql.js** (WASM)
+- Speicherort: `%APPDATA%/wsc/wsc.db`
+- Schema: `src/db/schema.ts`
+
+## Teams importieren
+
+```bash
+npm run import:teams
+```
+
+Importiert 358 Vereine aus 10 Ländern in die `teams`-Tabelle.
+
+## ⚠️ Shipping / Distribution
+
+Vor dem Shipping die Datenbank zurücksetzen oder eine frische DB ausliefern:
+
+```bash
+# Frische DB ohne Testdaten (nur Schema + Teams)
+del %APPDATA%\wsc\wsc.db
+npm run import:teams
+```
+
+**Niemals** die Entwicklungs-DB mit Testspielern/-clubs mitshippen.
+Die importierten 358 Teams sind als Stammdaten okay.
 - Dashboard-Kennzahlen (Teams, Spieler, Durchschnitts-Rating)
 - Persistente App-Settings (Club Name, Saison, Notiz)
 
