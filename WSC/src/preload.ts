@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld("wsch", {
   // Players
   createPlayer: (payload: any) => ipcRenderer.invoke("players:create", payload),
   getPlayersByClub: (clubId: string) => ipcRenderer.invoke("players:get-by-club", clubId),
+  getAllPlayers: () => ipcRenderer.invoke("players:get-all"),
   getFirstTeam: (clubId: string) => ipcRenderer.invoke("players:get-first-team", clubId),
   getYouthTeam: (clubId: string) => ipcRenderer.invoke("players:get-youth", clubId),
   sellPlayer: (payload: { playerId: string; sellPrice: number; clubId: string }) => ipcRenderer.invoke("players:sell", payload),

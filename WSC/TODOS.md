@@ -40,5 +40,5 @@
 ## Langfristig
 - [ ] Responsive Optimierungen für kleine Bildschirme
 - [ ] Dark Mode
-- [ ] Mehrere Vereine: bessere Übersicht & Vergleich
+- [x] Mehrere Vereine: Max 2 Mandanten, Spielerliste club-übergreifend mit Verein-Spalte
 - [ ] Automatische Alters-Updates bei Saisonwechsel

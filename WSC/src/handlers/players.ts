@@ -262,6 +262,32 @@ export function registerPlayerHandlers(): void {
     }));
   });
 
+  // Get ALL players across all clubs (for combined player list)
+  ipcMain.handle("players:get-all", () => {
+    const rows = db
+      .prepare(
+        `SELECT p.id, p.clubId, c.name as clubName, p.firstName, p.lastName,
+          p.birthDate, p.marketValue, p.purchaseDate, p.wasUnemployed, p.purchasePrice,
+          p.sellPrice, p.mainPosition1, p.mainPosition2, p.sidePosition1, p.sidePosition2,
+          p.createdAt, p.deletedAt
+          FROM players p LEFT JOIN clubs c ON p.clubId = c.id
+          WHERE p.deletedAt IS NULL
+          ORDER BY p.createdAt DESC`
+      )
+      .all();
+
+    return (rows as any[]).map((p) => ({
+      ...p,
+      age: calculateAge(p.birthDate),
+      positions: calculateVirtualPositions(
+        p.mainPosition1,
+        p.mainPosition2,
+        p.sidePosition1,
+        p.sidePosition2
+      ),
+    }));
+  });
+
   ipcMain.handle("players:get-first-team", (_event, clubId: string) => {
     const rows = db
       .prepare(

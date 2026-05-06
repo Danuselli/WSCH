@@ -22,6 +22,12 @@ export function registerClubHandlers(): void {
       throw new Error("Club name is required.");
     }
 
+    // Max 2 clubs
+    const existing = db.prepare("SELECT COUNT(*) as count FROM clubs").get() as any;
+    if (existing && existing.count >= 2) {
+      throw new Error("Maximal 2 Vereine erlaubt.");
+    }
+
     const id = createId("club");
     const createdAt = new Date().toISOString();
     const stmt = db.prepare(

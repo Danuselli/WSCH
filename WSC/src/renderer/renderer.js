@@ -342,6 +342,12 @@ function renderClubSelector() {
   if (state.activeClubId) {
     select.value = state.activeClubId;
   }
+  // Max 2 clubs
+  const btn = document.getElementById("club-create-btn");
+  if (btn) {
+    btn.disabled = state.clubs.length >= 2;
+    btn.title = state.clubs.length >= 2 ? "Maximal 2 Vereine" : "Neuen Verein anlegen";
+  }
 }
 
 async function switchClub(clubId) {
@@ -372,6 +378,11 @@ async function createClub() {
   const name = document.getElementById("new-club-name").value.trim();
   if (!name) {
     setStatus("Vereinsname erforderlich", "error");
+    return;
+  }
+
+  if (state.clubs.length >= 2) {
+    setStatus("Maximal 2 Vereine erlaubt.", "error");
     return;
   }
 
@@ -764,13 +775,16 @@ async function savePlayerChanges() {
 // RENDERING FUNCTIONS
 // ============================================================================
 
-function renderPlayersList() {
+async function renderPlayersList() {
   const tbody = document.getElementById("all-players-list");
-  tbody.innerHTML = state.players
-    .filter((p) => !p.deletedAt)
-    .map(
-      (player) => `
+  try {
+    const allPlayers = await window.wsch.getAllPlayers();
+    tbody.innerHTML = allPlayers
+      .filter((p) => !p.deletedAt)
+      .map(
+        (player) => `
     <tr>
+      <td>${player.clubName || "—"}</td>
       <td>${player.firstName} ${player.lastName}</td>
       <td>${player.age || "?"}</td>
       <td>${(player.positions || []).join(", ")}</td>
@@ -782,8 +796,11 @@ function renderPlayersList() {
       </td>
     </tr>
   `
-    )
-    .join("");
+      )
+      .join("");
+  } catch (error) {
+    tbody.innerHTML = `<tr><td colspan="6">Fehler: ${error.message}</td></tr>`;
+  }
 }
 
 async function renderFirstTeam() {
@@ -933,9 +950,6 @@ async function initApp() {
     document.getElementById("club-create-btn").addEventListener("click", () => openModal("club-modal"));
 
     // Settings
-    document.getElementById("save-settings-btn").addEventListener("click", saveSettings);
-
-    // Players
     document.getElementById("add-player-btn").addEventListener("click", addPlayer);
 
     // Modals

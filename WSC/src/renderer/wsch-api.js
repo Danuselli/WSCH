@@ -43,6 +43,7 @@ wsch.updateClubName = (payload) => apiCall("clubs:update-name", payload);
 // Players
 wsch.createPlayer = (payload) => apiCall("players:create", payload);
 wsch.getPlayersByClub = (clubId) => apiCall("players:get-by-club", clubId);
+wsch.getAllPlayers = () => apiCall("players:get-all");
 wsch.getFirstTeam = (clubId) => apiCall("players:get-first-team", clubId);
 wsch.getYouthTeam = (clubId) => apiCall("players:get-youth", clubId);
 wsch.sellPlayer = (payload) => apiCall("players:sell", payload);
