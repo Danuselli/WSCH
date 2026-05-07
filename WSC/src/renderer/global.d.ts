@@ -97,6 +97,8 @@ declare global {
       createClub: (payload: { name: string }) => Promise<Club>;
       getClubById: (clubId: string) => Promise<Club | null>;
       updateClubBalance: (payload: { clubId: string; amount: number }) => Promise<{ accountBalance: number }>;
+      updateClubName: (payload: { name: string; clubId: string }) => Promise<Club | null>;
+      deleteClub: (clubId: string) => Promise<{ ok: boolean }>;
 
       // Players
       createPlayer: (payload: {
@@ -131,6 +133,23 @@ declare global {
         playerId: string;
         newMarketValue: number;
       }) => Promise<Player & { age: number; positions: string[] }>;
+      updateFullPlayer: (payload: {
+        playerId: string;
+        firstName: string;
+        lastName: string;
+        birthDate: string;
+        purchaseDate: string;
+        marketValue: number;
+        purchasePrice: number;
+        wasUnemployed: boolean;
+        mainPosition1: string;
+        mainPosition2?: string | null;
+        sidePosition1?: string | null;
+        sidePosition2?: string | null;
+        wscPlayerId?: number | null;
+      }) => Promise<Player & { age: number; positions: string[] }>;
+      updateExistingPlayer: (payload: any) => Promise<Player & { age: number; positions: string[] }>;
+      findDuplicatePlayer: (payload: any) => Promise<Player | null>;
 
       // Seasons
       getOrCreateSeason: (clubId: string) => Promise<Season>;
@@ -177,6 +196,14 @@ declare global {
         totalAssists: number;
         avgRating: number;
       }>;
+
+      // Teams
+      getAllTeams: () => Promise<{ id: string; name: string; country: string; createdAt: string }[]>;
+      getTeamsByCountry: (country: string) => Promise<{ id: string; name: string; country: string }[]>;
+
+      // Settings / Formations
+      saveFormations: (payload: { clubId: string; formations: string }) => Promise<{ ok: boolean }>;
+      getFormations: (clubId: string) => Promise<string | null>;
     };
   }
 }

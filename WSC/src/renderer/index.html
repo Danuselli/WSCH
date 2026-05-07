@@ -43,13 +43,14 @@
           </div>
           <div class="form-group">
             <label>Kontostand (€):</label>
-            <input type="number" id="account-balance-input" placeholder="0" />
+            <input type="text" class="money-input" id="account-balance-input" placeholder="0" />
           </div>
           <div class="form-group">
             <label>Notizen:</label>
             <textarea id="club-notes-input" placeholder="Notizen zum Verein"></textarea>
           </div>
           <button class="btn-primary" id="save-settings-btn">Einstellungen speichern</button>
+          <button class="btn-danger" id="delete-club-btn" style="margin-left: 8px;">Verein aufgeben</button>
           <div id="config-info" class="info-box"></div>
         </section>
 
@@ -77,11 +78,11 @@
               </div>
               <div class="form-group">
                 <label>Marktwert (€):</label>
-                <input type="number" id="player-market-value" placeholder="0" />
+                <input type="text" class="money-input" id="player-market-value" placeholder="0" />
               </div>
               <div class="form-group">
                 <label>Einkaufswert (€):</label>
-                <input type="number" id="player-purchase-price" placeholder="0" />
+                <input type="text" class="money-input" id="player-purchase-price" placeholder="0" />
               </div>
               <div class="form-group">
                 <label>Hauptposition 1:</label>
@@ -195,28 +196,28 @@
           <div class="projection-form">
             <div class="form-group">
               <label>Aktueller Kontostand (€):</label>
-              <input type="number" id="proj-current-balance" placeholder="0" />
+              <input type="text" class="money-input" id="proj-current-balance" placeholder="0" />
             </div>
             <h4 style="margin:12px 0 8px;">Jugendmannschaft</h4>
             <div class="form-grid" style="grid-template-columns: 1fr 1fr;">
               <div class="form-group">
                 <label>Heim pro Spiel (€):</label>
-                <input type="number" id="proj-youth-home" placeholder="0" />
+                <input type="text" class="money-input" id="proj-youth-home" placeholder="0" />
               </div>
               <div class="form-group">
                 <label>Auswärts pro Spiel (€):</label>
-                <input type="number" id="proj-youth-away" placeholder="0" />
+                <input type="text" class="money-input" id="proj-youth-away" placeholder="0" />
               </div>
             </div>
             <h4 style="margin:12px 0 8px;">Erste Mannschaft</h4>
             <div class="form-grid" style="grid-template-columns: 1fr 1fr;">
               <div class="form-group">
                 <label>Heim pro Spiel (€):</label>
-                <input type="number" id="proj-first-home" placeholder="0" />
+                <input type="text" class="money-input" id="proj-first-home" placeholder="0" />
               </div>
               <div class="form-group">
                 <label>Auswärts pro Spiel (€):</label>
-                <input type="number" id="proj-first-away" placeholder="0" />
+                <input type="text" class="money-input" id="proj-first-away" placeholder="0" />
               </div>
             </div>
             <div class="form-group checkbox">
@@ -225,7 +226,7 @@
             </div>
             <div class="form-group">
               <label>Zielkontostand (€):</label>
-              <input type="number" id="proj-target-balance" placeholder="0" />
+              <input type="text" class="money-input" id="proj-target-balance" placeholder="0" />
             </div>
             <button class="btn-primary" id="calc-projection-btn">Prognose berechnen</button>
           </div>
@@ -258,7 +259,10 @@
         <h3>Neuer Verein</h3>
         <div class="form-group">
           <label>Vereinsname:</label>
-          <input type="text" id="new-club-name" placeholder="Vereinsname" />
+          <div class="autocomplete-wrapper">
+            <input type="text" id="new-club-name" placeholder="Vereinsname suchen…" autocomplete="off" />
+            <ul class="autocomplete-list" id="club-autocomplete-list"></ul>
+          </div>
         </div>
         <div class="form-group">
           <label>Land:</label>
@@ -279,7 +283,7 @@
         <p id="sell-player-name" style="font-weight:600; margin-bottom:12px;"></p>
         <div class="form-group">
           <label>Verkaufspreis (€):</label>
-          <input type="number" id="sell-price-input" placeholder="0" />
+          <input type="text" class="money-input" id="sell-price-input" placeholder="0" />
         </div>
         <div class="modal-actions">
           <button class="btn-primary" id="sell-confirm-btn">Verkaufen</button>

@@ -13,7 +13,7 @@ npm start
 ## Datenbank
 
 - Persistente SQLite-Datenbank via **sql.js** (WASM)
-- Speicherort: `%APPDATA%/wsc/wsc.db`
+- Speicherort: `%APPDATA%/wsch/wsc.db`
 - Schema: `src/db/schema.ts`
 
 ## Teams importieren
@@ -24,29 +24,38 @@ npm run import:teams
 
 Importiert 358 Vereine aus 10 Ländern in die `teams`-Tabelle.
 
-## ⚠️ Shipping / Distribution
+## Funktionen
 
-Vor dem Shipping die Datenbank zurücksetzen oder eine frische DB ausliefern:
-
-```bash
-# Frische DB ohne Testdaten (nur Schema + Teams)
-del %APPDATA%\wsc\wsc.db
-npm run import:teams
-```
-
-**Niemals** die Entwicklungs-DB mit Testspielern/-clubs mitshippen.
-Die importierten 358 Teams sind als Stammdaten okay.
-- Dashboard-Kennzahlen (Teams, Spieler, Durchschnitts-Rating)
-- Persistente App-Settings (Club Name, Saison, Notiz)
+- **Multi-Club**: Bis zu 2 Vereine (Mandanten), umschaltbar
+- **Spieler-Management**: Hinzufügen, Bearbeiten (alle Felder inkl. WSC-ID, Daten), Verkaufen, Löschen
+- **WSC-Integration**: WSC-Spieler-ID, Direktlinks zu websoccer.ch
+- **Formationsansicht**: Erste Mannschaft & Jugend, Formation-Selector
+- **Ausberufung**: Automatische Promotion-Kandidaten (100k–2Mio MW, ≥6 Monate, nie arbeitslos)
+- **Saison-Prognose**: 4 Saisons Vorausschau mit kumulativen Aufstiegen
+- **Gewinn/Verlust**: Transfer-Historie mit Bilanz
+- **Kontoprognose**: Spieltag-Simulation bis Ziel-Kontostand, sync mit Konfiguration
+- **Verein-Autovervollständigung**: Teams aus der DB für neue Vereine
+- **Verein aufgeben**: Mandant auflösen – Spieler, Spiele & Stats bleiben in DB
+- **Formationen persistent**: Spielsysteme werden gespeichert und beim Neustart geladen
+- **1.000er-Trennzeichen**: Alle Geldwerte mit Punkten formatiert (Eingabe & Ausgabe)
 
 ## Voraussetzungen
 
 - Node.js LTS
 
-## Start
+## Entwicklung
 
 ```bash
-npm.cmd run start
+npm run dev     # TypeScript-Watch + Electron
+npm run build   # Kompilieren
+npm start       # Build & Start
+```
+
+## ⚠️ Shipping / Distribution
+
+```bash
+del %APPDATA%\wsch\wsc.db
+npm run import:teams
 ```
 
 ## Entwicklung

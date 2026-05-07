@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld("wsch", {
   getClubById: (clubId: string) => ipcRenderer.invoke("clubs:get-by-id", clubId),
   updateClubBalance: (payload: { amount: number; clubId: string }) => ipcRenderer.invoke("clubs:update-balance", payload),
   updateClubName: (payload: { name: string; clubId: string }) => ipcRenderer.invoke("clubs:update-name", payload),
+  deleteClub: (clubId: string) => ipcRenderer.invoke("clubs:delete", clubId),
 
   // Players
   createPlayer: (payload: any) => ipcRenderer.invoke("players:create", payload),
@@ -27,6 +28,7 @@ contextBridge.exposeInMainWorld("wsch", {
   demotePlayerToYouth: (payload: { playerId: string }) => ipcRenderer.invoke("players:demote-to-youth", payload),
   findDuplicatePlayer: (payload: any) => ipcRenderer.invoke("players:find-duplicate", payload),
   updateExistingPlayer: (payload: any) => ipcRenderer.invoke("players:update-existing", payload),
+  updateFullPlayer: (payload: any) => ipcRenderer.invoke("players:update-full", payload),
 
   // Seasons
   getOrCreateSeason: (clubId: string) => ipcRenderer.invoke("seasons:get-or-create", clubId),
@@ -56,4 +58,8 @@ contextBridge.exposeInMainWorld("wsch", {
   bulkImportTeams: (payload: { teams: { name: string; country: string }[] }) => ipcRenderer.invoke("teams:bulk-import", payload),
   deleteTeam: (teamId: string) => ipcRenderer.invoke("teams:delete", teamId),
   getTeamCountries: () => ipcRenderer.invoke("teams:get-countries"),
+
+  // Settings / Formations
+  saveFormations: (payload: { clubId: string; formations: string }) => ipcRenderer.invoke("settings:save-formations", payload),
+  getFormations: (clubId: string) => ipcRenderer.invoke("settings:get-formations", clubId),
 });

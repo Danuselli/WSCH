@@ -39,6 +39,7 @@ wsch.createClub = (payload) => apiCall("clubs:create", payload);
 wsch.getClubById = (clubId) => apiCall("clubs:get-by-id", clubId);
 wsch.updateClubBalance = (payload) => apiCall("clubs:update-balance", payload);
 wsch.updateClubName = (payload) => apiCall("clubs:update-name", payload);
+wsch.deleteClub = (clubId) => apiCall("clubs:delete", clubId);
 
 // Players
 wsch.createPlayer = (payload) => apiCall("players:create", payload);
@@ -55,6 +56,7 @@ wsch.promotePlayerToFirstTeam = (payload) => apiCall("players:promote-to-first-t
 wsch.demotePlayerToYouth = (payload) => apiCall("players:demote-to-youth", payload);
 wsch.findDuplicatePlayer = (payload) => apiCall("players:find-duplicate", payload);
 wsch.updateExistingPlayer = (payload) => apiCall("players:update-existing", payload);
+wsch.updateFullPlayer = (payload) => apiCall("players:update-full", payload);
 
 // Seasons
 wsch.getOrCreateSeason = (clubId) => apiCall("seasons:get-or-create", clubId);
@@ -84,6 +86,10 @@ wsch.createTeam = (payload) => apiCall("teams:create", payload);
 wsch.bulkImportTeams = (payload) => apiCall("teams:bulk-import", payload);
 wsch.deleteTeam = (teamId) => apiCall("teams:delete", teamId);
 wsch.getTeamCountries = () => apiCall("teams:get-countries");
+
+// Settings / Formations
+wsch.saveFormations = (payload) => apiCall("settings:save-formations", payload);
+wsch.getFormations = (clubId) => apiCall("settings:get-formations", clubId);
 
 // Expose globally for browser usage
 window.wsch = wsch;

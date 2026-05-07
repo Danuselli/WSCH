@@ -95,4 +95,45 @@ export function registerClubHandlers(): void {
       return row || null;
     }
   );
+
+  // Formations persistence
+  ipcMain.handle(
+    "settings:save-formations",
+    (_event, payload: { clubId: string; formations: string }) => {
+      const existing = db
+        .prepare("SELECT id FROM settings WHERE clubId = ?")
+        .get(payload.clubId);
+      if (existing) {
+        db.prepare("UPDATE settings SET formations = ? WHERE clubId = ?").run(
+          payload.formations,
+          payload.clubId
+        );
+      } else {
+        const id = createId("settings");
+        const createdAt = new Date().toISOString();
+        db.prepare(
+          "INSERT INTO settings (id, clubId, formations, createdAt) VALUES (?, ?, ?, ?)"
+        ).run(id, payload.clubId, payload.formations, createdAt);
+      }
+      return { ok: true };
+    }
+  );
+
+  ipcMain.handle(
+    "settings:get-formations",
+    (_event, clubId: string) => {
+      const row = db
+        .prepare("SELECT formations FROM settings WHERE clubId = ?")
+        .get(clubId) as any;
+      return row?.formations || null;
+    }
+  );
+
+  // Resign from club: only delete club + settings, keep all players/stats/games
+  ipcMain.handle("clubs:delete", (_event, clubId: string) => {
+    // Only dissolve the club as a tenant – players, games, stats etc. stay untouched
+    db.prepare("DELETE FROM settings WHERE clubId = ?").run(clubId);
+    db.prepare("DELETE FROM clubs WHERE id = ?").run(clubId);
+    return { ok: true };
+  });
 }

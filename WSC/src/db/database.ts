@@ -47,6 +47,19 @@ class SqlJsDatabase {
     // Create schema
     this.db.run(SQL_SCHEMA);
 
+    // Run safe migrations (ignore errors for already-existing columns)
+    const migrations = [
+      "ALTER TABLE settings ADD COLUMN formations TEXT DEFAULT NULL",
+    ];
+    for (const sql of migrations) {
+      try {
+        this.db.run(sql);
+        console.log("[DB] Migration applied:", sql);
+      } catch (_err) {
+        // Column likely already exists – skip silently
+      }
+    }
+
     // Save after initialization
     this.save();
 

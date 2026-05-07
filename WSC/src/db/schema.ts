@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS settings (
   clubId TEXT NOT NULL UNIQUE,
   currentSeasonId TEXT,
   note TEXT,
+  formations TEXT DEFAULT NULL,
   createdAt TEXT NOT NULL,
   FOREIGN KEY (clubId) REFERENCES clubs(id),
   FOREIGN KEY (currentSeasonId) REFERENCES seasons(id)

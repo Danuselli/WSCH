@@ -1,5 +1,24 @@
 # WSC Helper Tool — Offene Todos
 
+## Erledigt (Session 2026-05-07)
+- [x] Verein-Autovervollständigung aus Teams-DB (statt Hardcoded-Liste)
+- [x] DB-Pfad-Fix: import-teams.mjs schreibt jetzt nach `wsch` (nicht `wsc`)
+- [x] Vereins-Formationen persistent (settings.formations, save/load)
+- [x] Verein aufgeben: Mandant auflösen, Spieler/Stats bleiben in DB
+- [x] Spielereditor: alle Felder inkl. WSC-ID, Geburts-/Kaufdatum, Name, arbeitslos
+- [x] players:update-full Handler für komplette Spieler-Updates
+- [x] get-by-id gibt jetzt wscPlayerId zurück
+- [x] save-settings-btn Event-Listener nachgerüstet
+- [x] Kontostand-Sync: Konfiguration ↔ Kontoprognose bidirektional
+- [x] Gewinn/Verlust: column-index-Bug gefixt (.all() ohne Parameter)
+- [x] Duplikat-Prüfung: query-parameter Bug gefixt, prüft jetzt DB-weit
+- [x] update-existing: setzt jetzt auch clubId (Spieler-Vereinswechsel)
+- [x] 1.000er-Trennzeichen: alle Geld-Eingaben als money-input mit Formatierung
+- [x] Erste/Jugend-Query: assignedTeam hat Vorrang, korrekte Altersberechnung
+- [x] Kein ↓-Button für Spieler ≥22 (serverseitig + UI)
+- [x] Promotion-Prognose: nur Jugendspieler, kein Alters-Upperbound, kumulativ
+- [x] Projektion: „Aufsteiger"-Liste zeigt nur neue dieser Saison
+
 ## Erledigt (Session 2026-05-06)
 - [x] Farbgebung HP2 & Nebenpositionen deutlich verstärkt (blau/gelb)
 - [x] Hoch-/Runterstufen gefixt (Case-Sensitivity-Bug In-Memory-DB)
@@ -38,7 +57,6 @@
 ## Mittelfristig
 - [ ] Spielstatistiken & Match-Erfassung UI
 - [ ] Saison-Management ausbauen (Spielplan, Ergebnisse)
-- [ ] Spielereditor: Alle Felder bearbeitbar (nicht nur MW + Positionen)
 - [ ] Daten-Export/Import (JSON/CSV)
 
 ## Langfristig

@@ -23,8 +23,8 @@ async function main() {
   const initSqlJs = (await import("sql.js")).default;
   const SQL = await initSqlJs();
 
-  // Find the database file
-  const appData = join(homedir(), "AppData", "Roaming", "wsc");
+  // Find the database file (must match Electron's app.getPath("userData"))
+  const appData = join(homedir(), "AppData", "Roaming", "wsch");
   const dbPath = join(appData, "wsc.db");
 
   let db;

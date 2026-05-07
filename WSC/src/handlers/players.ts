@@ -156,7 +156,7 @@ export function registerPlayerHandlers(): void {
     (_event, payload: { clubId: string; wscPlayerId?: number | null; firstName: string; lastName: string; birthDate: string }) => {
       const allPlayers = db
         .prepare(`SELECT id, firstName, lastName, birthDate, wscPlayerId FROM players`)
-        .all(payload.clubId) as any[];
+        .all() as any[];
 
       // Search by WSC-ID first (if provided)
       if (payload.wscPlayerId) {
@@ -208,13 +208,14 @@ export function registerPlayerHandlers(): void {
       const wscPlayerId = payload.wscPlayerId ? Number(payload.wscPlayerId) : null;
 
       const stmt = db.prepare(
-        `UPDATE players SET firstName = ?, lastName = ?, birthDate = ?,
+        `UPDATE players SET clubId = ?, firstName = ?, lastName = ?, birthDate = ?,
           marketValue = ?, purchaseDate = ?, wasUnemployed = ?, purchasePrice = ?,
           mainPosition1 = ?, mainPosition2 = ?, sidePosition1 = ?, sidePosition2 = ?,
           wscPlayerId = ?, sellPrice = NULL, deletedAt = NULL
           WHERE id = ?`
       );
       stmt.run(
+        payload.clubId,
         firstName, lastName, birthDate,
         marketValue, purchaseDate, wasUnemployed, purchasePrice,
         mainPosition1, mainPosition2, sidePosition1, sidePosition2,
@@ -291,13 +292,22 @@ export function registerPlayerHandlers(): void {
   ipcMain.handle("players:get-first-team", (_event, clubId: string) => {
     const rows = db
       .prepare(
-        `SELECT id, clubId, firstName, lastName, birthDate, marketValue,
+        `SELECT id, clubId, firstName, lastName, birthDate, marketValue, assignedTeam,
           purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
           sidePosition1, sidePosition2, createdAt, deletedAt
           FROM players WHERE clubId = ? AND deletedAt IS NULL AND
-          ((strftime('%Y', 'now') - strftime('%Y', birthDate)) >= 22 OR marketValue >= 5000000)`
+          assignedTeam = 'first'
+          UNION
+          SELECT id, clubId, firstName, lastName, birthDate, marketValue, assignedTeam,
+          purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
+          sidePosition1, sidePosition2, createdAt, deletedAt
+          FROM players WHERE clubId = ? AND deletedAt IS NULL AND
+          assignedTeam IS NULL AND
+          ((strftime('%Y', 'now') - strftime('%Y', birthDate) -
+            CASE WHEN strftime('%m-%d', 'now') < strftime('%m-%d', birthDate) THEN 1 ELSE 0 END) >= 22
+           OR marketValue >= 5000000)`
       )
-      .all(clubId);
+      .all(clubId, clubId);
 
     return (rows as any[]).map((p) => ({
       ...p,
@@ -314,13 +324,22 @@ export function registerPlayerHandlers(): void {
   ipcMain.handle("players:get-youth", (_event, clubId: string) => {
     const rows = db
       .prepare(
-        `SELECT id, clubId, firstName, lastName, birthDate, marketValue,
+        `SELECT id, clubId, firstName, lastName, birthDate, marketValue, assignedTeam,
           purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
           sidePosition1, sidePosition2, createdAt, deletedAt
           FROM players WHERE clubId = ? AND deletedAt IS NULL AND
-          ((strftime('%Y', 'now') - strftime('%Y', birthDate)) < 22 AND marketValue < 5000000)`
+          assignedTeam = 'youth'
+          UNION
+          SELECT id, clubId, firstName, lastName, birthDate, marketValue, assignedTeam,
+          purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
+          sidePosition1, sidePosition2, createdAt, deletedAt
+          FROM players WHERE clubId = ? AND deletedAt IS NULL AND
+          assignedTeam IS NULL AND
+          ((strftime('%Y', 'now') - strftime('%Y', birthDate) -
+            CASE WHEN strftime('%m-%d', 'now') < strftime('%m-%d', birthDate) THEN 1 ELSE 0 END) < 22
+           AND marketValue < 5000000)`
       )
-      .all(clubId);
+      .all(clubId, clubId);
 
     return (rows as any[]).map((p) => ({
       ...p,
@@ -386,7 +405,7 @@ export function registerPlayerHandlers(): void {
       .prepare(
         `SELECT id, clubId, firstName, lastName, birthDate, marketValue,
           purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
-          sidePosition1, sidePosition2, createdAt, deletedAt
+          sidePosition1, sidePosition2, wscPlayerId, createdAt, deletedAt
           FROM players WHERE id = ?`
       )
       .get(playerId);
@@ -404,6 +423,77 @@ export function registerPlayerHandlers(): void {
         }
       : null;
   });
+
+  ipcMain.handle(
+    "players:update-full",
+    (_event, payload: {
+      playerId: string;
+      firstName: string;
+      lastName: string;
+      birthDate: string;
+      purchaseDate: string;
+      marketValue: number;
+      purchasePrice: number;
+      wasUnemployed: boolean;
+      mainPosition1: string;
+      mainPosition2?: string | null;
+      sidePosition1?: string | null;
+      sidePosition2?: string | null;
+      wscPlayerId?: number | null;
+    }) => {
+      const firstName = payload.firstName.trim();
+      const lastName = payload.lastName.trim();
+      const birthDate = payload.birthDate.trim();
+      const marketValue = Number(payload.marketValue);
+      const purchaseDate = payload.purchaseDate.trim();
+      const wasUnemployed = payload.wasUnemployed ? 1 : 0;
+      const purchasePrice = Number(payload.purchasePrice);
+      const mainPosition1 = payload.mainPosition1.trim();
+      const mainPosition2 = payload.mainPosition2?.trim() || null;
+      const sidePosition1 = payload.sidePosition1?.trim() || null;
+      const sidePosition2 = payload.sidePosition2?.trim() || null;
+      const wscPlayerId = payload.wscPlayerId ? Number(payload.wscPlayerId) : null;
+
+      if (!firstName || !lastName || !birthDate || !purchaseDate || !mainPosition1) {
+        throw new Error("First name, last name, birth date, purchase date, and main position are required.");
+      }
+
+      const stmt = db.prepare(
+        `UPDATE players SET firstName = ?, lastName = ?, birthDate = ?,
+          marketValue = ?, purchaseDate = ?, wasUnemployed = ?, purchasePrice = ?,
+          mainPosition1 = ?, mainPosition2 = ?, sidePosition1 = ?, sidePosition2 = ?,
+          wscPlayerId = ?
+          WHERE id = ?`
+      );
+      stmt.run(
+        firstName, lastName, birthDate,
+        marketValue, purchaseDate, wasUnemployed, purchasePrice,
+        mainPosition1, mainPosition2, sidePosition1, sidePosition2,
+        wscPlayerId,
+        payload.playerId
+      );
+
+      const row = db
+        .prepare(
+          `SELECT id, clubId, firstName, lastName, birthDate, marketValue,
+          purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
+          sidePosition1, sidePosition2, wscPlayerId, createdAt, deletedAt
+          FROM players WHERE id = ?`
+        )
+        .get(payload.playerId);
+
+      return {
+        ...(row as any),
+        age: calculateAge((row as any).birthDate),
+        positions: calculateVirtualPositions(
+          (row as any).mainPosition1,
+          (row as any).mainPosition2,
+          (row as any).sidePosition1,
+          (row as any).sidePosition2
+        ),
+      };
+    }
+  );
 
   ipcMain.handle(
     "players:update-positions",
@@ -501,6 +591,14 @@ export function registerPlayerHandlers(): void {
   ipcMain.handle(
     "players:demote-to-youth",
     (_event, payload: { playerId: string }) => {
+      // Block demotion for players aged 22+
+      const player = db
+        .prepare("SELECT id, firstName, lastName, birthDate FROM players WHERE id = ?")
+        .get(payload.playerId) as any;
+      if (player && calculateAge(player.birthDate) >= 22) {
+        throw new Error(`${player.firstName} ${player.lastName} ist 22+ und kann nicht zurückgestuft werden.`);
+      }
+
       const stmt = db.prepare(
         "UPDATE players SET assignedTeam = ? WHERE id = ?"
       );

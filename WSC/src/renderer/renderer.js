@@ -4,6 +4,9 @@
 
 const POSITIONS = ["TW", "RV", "IV", "LV", "DM", "ZM", "OM", "LM", "RM", "LA", "RA", "MS"];
 
+// Cache for teams loaded from DB (populated by initClubAutocomplete)
+let teamCache = [];
+
 const state = {
   clubs: [],
   activeClubId: null,
@@ -73,6 +76,24 @@ function formatCurrency(value) {
     currency: "EUR",
     minimumFractionDigits: 0
   }).format(value);
+}
+
+function parseCurrency(str) {
+  if (!str) return 0;
+  // Remove "€", spaces, and convert German dots (thousands) to nothing, comma to dot
+  const cleaned = str.replace(/€/g, "").replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
+  return Number(cleaned) || 0;
+}
+
+function formatInputNumber(value) {
+  if (value === null || value === undefined || value === "") return "";
+  return new Intl.NumberFormat("de-DE", { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(value));
+}
+
+function readMoneyInput(id) {
+  const el = document.getElementById(id);
+  if (!el) return 0;
+  return parseCurrency(el.value);
 }
 
 function formatDate(dateString) {
@@ -219,7 +240,9 @@ function buildFormationHTML(groups, formationKey, teamLabel, teamType) {
           if (teamType === "youth") {
             actionBtn = `<button class="fp-action fp-promote" onclick="event.stopPropagation();promotePlayer('${p.id}')" title="In Erste Mannschaft befördern">↑</button>`;
           } else if (teamType === "first") {
-            actionBtn = `<button class="fp-action fp-demote" onclick="event.stopPropagation();demotePlayer('${p.id}')" title="In Jugendmannschaft verschieben">↓</button>`;
+            if (p.age < 22) {
+              actionBtn = `<button class="fp-action fp-demote" onclick="event.stopPropagation();demotePlayer('${p.id}')" title="In Jugendmannschaft verschieben">↓</button>`;
+            }
           }
           html += `<div class="formation-player-h ${shadeClass}" title="${p.firstName} ${p.lastName} — ${formatCurrency(p.marketValue)} [${entry.matchType}]">
             ${actionBtn}
@@ -258,6 +281,7 @@ function handleFormationChange(select) {
       }
       if (prefix === "first") renderFirstTeam();
       else if (prefix === "youth") renderYouthTeam();
+      saveFormationsToDb();
       return;
     }
 
@@ -281,11 +305,46 @@ function handleFormationChange(select) {
           setStatus(`Prognose S${seasonIdx+1} ${team}: ${newKey}`, "success");
         }
         refreshCurrentTab();
+        saveFormationsToDb();
       }
       return;
     }
   } catch (err) {
     setStatus("Formation error: " + err.message, "error");
+  }
+}
+
+async function saveFormationsToDb() {
+  if (!state.activeClubId) return;
+  try {
+    const data = JSON.stringify({
+      first: state.formationFirstTeam,
+      youth: state.formationYouthTeam,
+      projections: state.formationProjection,
+    });
+    await window.wsch.saveFormations({ clubId: state.activeClubId, formations: data });
+  } catch (err) {
+    console.error("Fehler beim Speichern der Formationen:", err);
+  }
+}
+
+async function loadFormationsFromDb() {
+  if (!state.activeClubId) return;
+  try {
+    const json = await window.wsch.getFormations(state.activeClubId);
+    if (!json) return;
+    const data = JSON.parse(json);
+    if (data.first) state.formationFirstTeam = data.first;
+    if (data.youth) state.formationYouthTeam = data.youth;
+    if (data.projections && Array.isArray(data.projections)) {
+      for (let i = 0; i < Math.min(data.projections.length, 4); i++) {
+        const p = data.projections[i];
+        if (p.first) state.formationProjection[i].first = p.first;
+        if (p.youth) state.formationProjection[i].youth = p.youth;
+      }
+    }
+  } catch (err) {
+    console.error("Fehler beim Laden der Formationen:", err);
   }
 }
 
@@ -367,8 +426,11 @@ async function loadClubData() {
     const club = await window.wsch.getClubById(state.activeClubId);
     if (club) {
       document.getElementById("club-name-input").value = club.name;
-      document.getElementById("account-balance-input").value = club.accountBalance;
+      document.getElementById("account-balance-input").value = formatInputNumber(club.accountBalance);
     }
+
+    // Load persisted formations
+    await loadFormationsFromDb();
   } catch (error) {
     setStatus(`Fehler beim Laden der Clubdaten: ${error.message}`, "error");
   }
@@ -408,7 +470,7 @@ async function saveSettings() {
 
   try {
     const name = document.getElementById("club-name-input").value.trim();
-    const balance = Number(document.getElementById("account-balance-input").value) || 0;
+    const balance = readMoneyInput("account-balance-input");
 
     if (!name) {
       setStatus("Vereinsname erforderlich", "error");
@@ -477,8 +539,8 @@ async function addPlayer() {
   const lastName = document.getElementById("player-last-name").value.trim();
   const birthDate = document.getElementById("player-birth-date").value;
   const purchaseDate = document.getElementById("player-purchase-date").value;
-  const marketValue = Number(document.getElementById("player-market-value").value) || 0;
-  const purchasePrice = Number(document.getElementById("player-purchase-price").value) || 0;
+  const marketValue = readMoneyInput("player-market-value");
+  const purchasePrice = readMoneyInput("player-purchase-price");
   const mainPosition1 = document.getElementById("player-main-pos-1").value;
   const mainPosition2 = document.getElementById("player-main-pos-2").value || undefined;
   const sidePosition1 = document.getElementById("player-side-pos-1").value || undefined;
@@ -603,7 +665,7 @@ function openSellModal(playerId) {
   if (!player) return;
   pendingSellPlayerId = playerId;
   document.getElementById("sell-player-name").textContent = `${player.firstName} ${player.lastName}`;
-  document.getElementById("sell-price-input").value = player.marketValue || 0;
+  document.getElementById("sell-price-input").value = formatInputNumber(player.marketValue || 0);
   openModal("sell-modal");
   document.getElementById("sell-price-input").focus();
   document.getElementById("sell-price-input").select();
@@ -616,8 +678,8 @@ async function confirmSell() {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) return;
 
-  const price = Number(document.getElementById("sell-price-input").value);
-  if (isNaN(price) || price < 0) {
+  const price = parseCurrency(document.getElementById("sell-price-input").value);
+  if (price <= 0) {
     setStatus("Ungültiger Preis", "error");
     return;
   }
@@ -693,11 +755,38 @@ async function editPlayerModal(playerId) {
 
   currentEditingPlayer = player;
   const modalBody = document.getElementById("modal-body");
+  document.getElementById("modal-title").textContent =
+    `${player.firstName} ${player.lastName} bearbeiten`;
+
   modalBody.innerHTML = `
     <div class="form-grid">
       <div class="form-group">
+        <label>Vorname:</label>
+        <input type="text" id="edit-first-name" value="${escapeHtml(player.firstName)}" />
+      </div>
+      <div class="form-group">
+        <label>Nachname:</label>
+        <input type="text" id="edit-last-name" value="${escapeHtml(player.lastName)}" />
+      </div>
+      <div class="form-group">
+        <label>Geburtsdatum:</label>
+        <input type="date" id="edit-birth-date" value="${player.birthDate}" />
+      </div>
+      <div class="form-group">
+        <label>Kaufdatum:</label>
+        <input type="date" id="edit-purchase-date" value="${player.purchaseDate}" />
+      </div>
+      <div class="form-group">
         <label>Marktwert (€):</label>
-        <input type="number" id="edit-market-value" value="${player.marketValue}" />
+        <input type="text" class="money-input" id="edit-market-value" value="${formatInputNumber(player.marketValue)}" />
+      </div>
+      <div class="form-group">
+        <label>Einkaufswert (€):</label>
+        <input type="text" class="money-input" id="edit-purchase-price" value="${formatInputNumber(player.purchasePrice || 0)}" />
+      </div>
+      <div class="form-group">
+        <label>WSC-Spieler-ID:</label>
+        <input type="number" id="edit-wsc-id" value="${player.wscPlayerId || ""}" placeholder="z.B. 49264" />
       </div>
       <div class="form-group">
         <label>Hauptposition 1:</label>
@@ -726,42 +815,60 @@ async function editPlayerModal(playerId) {
           ${POSITIONS.map((pos) => `<option value="${pos}" ${pos === player.sidePosition2 ? "selected" : ""}>${pos}</option>`).join("")}
         </select>
       </div>
+      <div class="form-group checkbox">
+        <input type="checkbox" id="edit-was-unemployed" ${player.wasUnemployed ? "checked" : ""} />
+        <label for="edit-was-unemployed">War arbeitslos</label>
+      </div>
     </div>
   `;
   openModal("player-modal");
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
 }
 
 async function savePlayerChanges() {
   if (!currentEditingPlayer) return;
 
   try {
-    const newMarketValue = Number(document.getElementById("edit-market-value").value);
+    const firstName = document.getElementById("edit-first-name").value.trim();
+    const lastName = document.getElementById("edit-last-name").value.trim();
+    const birthDate = document.getElementById("edit-birth-date").value;
+    const purchaseDate = document.getElementById("edit-purchase-date").value;
+    const newMarketValue = readMoneyInput("edit-market-value");
+    const purchasePrice = readMoneyInput("edit-purchase-price");
+    const wscPlayerId = Number(document.getElementById("edit-wsc-id").value) || null;
     const mainPosition1 = document.getElementById("edit-main-pos-1").value;
     const mainPosition2 = document.getElementById("edit-main-pos-2").value || null;
     const sidePosition1 = document.getElementById("edit-side-pos-1").value || null;
     const sidePosition2 = document.getElementById("edit-side-pos-2").value || null;
+    const wasUnemployed = document.getElementById("edit-was-unemployed").checked;
 
-    if (newMarketValue !== currentEditingPlayer.marketValue) {
-      await window.wsch.updatePlayerMarketValue({
-        playerId: currentEditingPlayer.id,
-        newMarketValue
-      });
+    if (!firstName || !lastName || !birthDate || !purchaseDate || !mainPosition1) {
+      setStatus("Vorname, Nachname, Geburtsdatum, Kaufdatum und Hauptposition sind erforderlich", "error");
+      return;
     }
 
-    if (
-      mainPosition1 !== currentEditingPlayer.mainPosition1 ||
-      mainPosition2 !== currentEditingPlayer.mainPosition2 ||
-      sidePosition1 !== currentEditingPlayer.sidePosition1 ||
-      sidePosition2 !== currentEditingPlayer.sidePosition2
-    ) {
-      await window.wsch.updatePlayerPositions({
-        playerId: currentEditingPlayer.id,
-        mainPosition1,
-        mainPosition2,
-        sidePosition1,
-        sidePosition2
-      });
-    }
+    setStatus("Spieler wird gespeichert...");
+
+    await window.wsch.updateFullPlayer({
+      playerId: currentEditingPlayer.id,
+      firstName,
+      lastName,
+      birthDate,
+      purchaseDate,
+      marketValue: newMarketValue,
+      purchasePrice,
+      wscPlayerId,
+      mainPosition1,
+      mainPosition2,
+      sidePosition1,
+      sidePosition2,
+      wasUnemployed,
+    });
 
     await loadClubData();
     renderAllTabs();
@@ -853,6 +960,197 @@ function closeModal(modalId) {
 }
 
 // ============================================================================
+// CLUB AUTOCOMPLETE
+// ============================================================================
+
+async function loadTeamCache() {
+  if (teamCache.length > 0) return; // already loaded
+  try {
+    const teams = await window.wsch.getAllTeams();
+    teamCache = teams.map((t) => ({ name: t.name, country: t.country }));
+  } catch (err) {
+    console.error("Fehler beim Laden der Teams:", err);
+    teamCache = [];
+  }
+}
+
+function initClubAutocomplete() {
+  const input = document.getElementById("new-club-name");
+  const list = document.getElementById("club-autocomplete-list");
+  const countryInput = document.getElementById("new-club-country");
+  let activeIndex = -1;
+
+  if (!input || !list) return;
+
+  function filterClubs(query) {
+    const q = query.toLowerCase().trim();
+    if (!q) return teamCache;
+    return teamCache.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.country.toLowerCase().includes(q)
+    );
+  }
+
+  function renderList(items) {
+    list.innerHTML = "";
+    activeIndex = -1;
+
+    if (items.length === 0) {
+      list.innerHTML = '<li class="no-results">Kein Verein gefunden</li>';
+      list.classList.add("is-visible");
+      return;
+    }
+
+    items.forEach((club, i) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<span>${club.name}</span><span class="club-country">${club.country}</span>`;
+      li.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        selectClub(club);
+      });
+      li.addEventListener("mouseenter", () => {
+        setActive(i);
+      });
+      list.appendChild(li);
+    });
+
+    list.classList.add("is-visible");
+  }
+
+  function setActive(index) {
+    const items = list.querySelectorAll("li:not(.no-results)");
+    items.forEach((li) => li.classList.remove("is-active"));
+    if (index >= 0 && index < items.length) {
+      items[index].classList.add("is-active");
+      activeIndex = index;
+    }
+  }
+
+  function selectClub(club) {
+    input.value = club.name;
+    countryInput.value = club.country;
+    list.classList.remove("is-visible");
+    activeIndex = -1;
+  }
+
+  function hideList() {
+    // Delay to allow mousedown on list items to fire first
+    setTimeout(() => {
+      list.classList.remove("is-visible");
+      activeIndex = -1;
+    }, 150);
+  }
+
+  input.addEventListener("focus", async () => {
+    await loadTeamCache();
+    const items = filterClubs(input.value);
+    renderList(items);
+  });
+
+  input.addEventListener("input", async () => {
+    await loadTeamCache();
+    const items = filterClubs(input.value);
+    renderList(items);
+  });
+
+  input.addEventListener("keydown", (e) => {
+    const items = list.querySelectorAll("li:not(.no-results)");
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!list.classList.contains("is-visible")) {
+        loadTeamCache().then(() => {
+          const items2 = filterClubs(input.value);
+          renderList(items2);
+          setActive(0);
+        });
+      } else {
+        const next = Math.min(activeIndex + 1, items.length - 1);
+        setActive(next);
+      }
+      return;
+    }
+
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      const prev = Math.max(activeIndex - 1, 0);
+      setActive(prev);
+      return;
+    }
+
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (activeIndex >= 0 && activeIndex < items.length) {
+        const club = filterClubs(input.value)[activeIndex];
+        if (club) selectClub(club);
+      }
+      return;
+    }
+
+    if (e.key === "Escape") {
+      list.classList.remove("is-visible");
+      activeIndex = -1;
+      return;
+    }
+  });
+
+  input.addEventListener("blur", hideList);
+
+  // Close list when clicking outside
+  document.addEventListener("click", (e) => {
+    if (!input.parentElement.contains(e.target)) {
+      list.classList.remove("is-visible");
+    }
+  });
+}
+
+async function deleteClub() {
+  if (!state.activeClubId) {
+    setStatus("Kein Verein ausgewählt", "error");
+    return;
+  }
+
+  const club = state.clubs.find((c) => c.id === state.activeClubId);
+  const clubName = club ? club.name : "diesen Verein";
+
+  if (!confirm(`ACHTUNG: "${clubName}" als Mandant auflösen?\n\nDer Vereinsslot wird freigegeben. Spieler, Spiele und Statistiken bleiben in der Datenbank erhalten.`)) {
+    return;
+  }
+
+  if (!confirm("Wirklich endgültig auflösen?")) {
+    return;
+  }
+
+  try {
+    setStatus("Verein wird aufgelöst...");
+    await window.wsch.deleteClub(state.activeClubId);
+
+    // Remove from local state
+    state.clubs = state.clubs.filter((c) => c.id !== state.activeClubId);
+    state.players = [];
+    state.seasons = [];
+    state.games = [];
+
+    // Switch to remaining club or clear
+    if (state.clubs.length > 0) {
+      state.activeClubId = state.clubs[0].id;
+      await loadClubData();
+    } else {
+      state.activeClubId = null;
+      document.getElementById("club-name-input").value = "";
+      document.getElementById("account-balance-input").value = "";
+    }
+
+    renderClubSelector();
+    renderAllTabs();
+    setStatus("Verein aufgelöst – Slot wieder frei", "success");
+  } catch (err) {
+    setStatus(`Fehler beim Auflösen: ${err.message}`, "error");
+  }
+}
+
+// ============================================================================
 // ANALYTICS & PROMOTIONS
 // ============================================================================
 
@@ -900,6 +1198,17 @@ async function initApp() {
         document.querySelectorAll(".tab-section").forEach((s) => s.classList.remove("is-active"));
         btn.classList.add("is-active");
         document.getElementById(tabName).classList.add("is-active");
+
+        // Sync balance: Konfiguration → Kontoprognose (first time or if not manually changed)
+        if (tabName === "projection-account") {
+          const configBalance = document.getElementById("account-balance-input");
+          const projBalance = document.getElementById("proj-current-balance");
+          if (configBalance && projBalance && projBalance.dataset.userEdited !== "true") {
+            projBalance.value = configBalance.value;
+            projBalance.dataset.autoFilled = "true";
+          }
+        }
+
         refreshCurrentTab();
       });
     });
@@ -922,6 +1231,7 @@ async function initApp() {
         state[stateKey] = parts.join("-");
         if (prefix === "first") renderFirstTeam();
         else if (prefix === "youth") renderYouthTeam();
+        saveFormationsToDb();
         return;
       }
 
@@ -941,6 +1251,7 @@ async function initApp() {
           proj[team] = parts.join("-");
           setStatus(`Formation: ${team} S${seasonIdx+1} → ${proj[team]}`, "success");
           refreshCurrentTab();
+          saveFormationsToDb();
         }
         return;
       }
@@ -951,6 +1262,7 @@ async function initApp() {
     document.getElementById("club-create-btn").addEventListener("click", () => openModal("club-modal"));
 
     // Settings
+    document.getElementById("save-settings-btn").addEventListener("click", saveSettings);
     document.getElementById("add-player-btn").addEventListener("click", addPlayer);
 
     // Modals
@@ -961,6 +1273,34 @@ async function initApp() {
     document.getElementById("modal-save-btn").addEventListener("click", savePlayerChanges);
     document.getElementById("cancel-club-btn").addEventListener("click", () => closeModal("club-modal"));
     document.getElementById("create-club-btn").addEventListener("click", createClub);
+    initClubAutocomplete();
+    // Delete club
+    document.getElementById("delete-club-btn").addEventListener("click", deleteClub);
+
+    // Sync Kontoprognose balance → Konfiguration when manually changed
+    const projBalanceInput = document.getElementById("proj-current-balance");
+    if (projBalanceInput) {
+      projBalanceInput.addEventListener("input", () => {
+        projBalanceInput.dataset.userEdited = "true"; // user edited manually – don't auto-overwrite
+        const configBalance = document.getElementById("account-balance-input");
+        if (configBalance) {
+          configBalance.value = projBalanceInput.value;
+        }
+      });
+    }
+
+    // Format all money inputs: raw on focus, formatted on blur
+    document.addEventListener("focusin", (e) => {
+      if (e.target.classList.contains("money-input")) {
+        e.target.value = String(parseCurrency(e.target.value));
+      }
+    });
+    document.addEventListener("focusout", (e) => {
+      if (e.target.classList.contains("money-input")) {
+        e.target.value = formatInputNumber(parseCurrency(e.target.value));
+      }
+    });
+
     document.getElementById("sell-confirm-btn").addEventListener("click", confirmSell);
     document.getElementById("sell-cancel-btn").addEventListener("click", cancelSell);
     document.getElementById("sell-price-input").addEventListener("keydown", (e) => {
@@ -1023,6 +1363,18 @@ async function renderProjection(seasonIndex, containerId) {
     const youthTeamPlayers = await window.wsch.getYouthTeam(state.activeClubId);
     const promotedIds = new Set(projection.promotions.map(p => p.playerId));
     const promotedPlayers = youthTeamPlayers.filter(p => promotedIds.has(p.id));
+
+    // Only show NEW promotions this season in the list
+    const prevPromotedIds = new Set();
+    if (seasonIndex > 0) {
+      for (let i = 0; i < seasonIndex; i++) {
+        const prevProj = projections[i];
+        if (prevProj) {
+          prevProj.promotions.forEach(p => prevPromotedIds.add(p.playerId));
+        }
+      }
+    }
+    const newPromotedPlayers = promotedPlayers.filter(p => !prevPromotedIds.has(p.id));
     const futureFirstTeam = [...firstTeamPlayers, ...promotedPlayers];
     const futureYouthTeam = youthTeamPlayers.filter(p => !promotedIds.has(p.id));
 
@@ -1040,10 +1392,10 @@ async function renderProjection(seasonIndex, containerId) {
       <h3>Saison ${projection.season}</h3>
       <div class="formation-dual">
         <div class="formation-col">
-          <h4>Erste Mannschaft ${projection.promotions.length > 0 ? `<span class="promo-badge">+${projection.promotions.length} Aufsteiger</span>` : ""}</h4>
+          <h4>Erste Mannschaft ${projection.newCount > 0 ? `<span class="promo-badge">+${projection.newCount} Aufsteiger</span>` : ""}</h4>
           ${buildFormationSelector(projFirstPrefix, firstKey)}
           ${buildFormationHTML(firstGroups, firstKey, "Erste Mannschaft", "")}
-          ${promotedPlayers.length > 0 ? `<div class="promoted-list"><strong>Aufsteiger:</strong> ${promotedPlayers.map(p => `${p.firstName} ${p.lastName}`).join(", ")}</div>` : ""}
+          ${newPromotedPlayers.length > 0 ? `<div class="promoted-list"><strong>Aufsteiger:</strong> ${newPromotedPlayers.map(p => `${p.firstName} ${p.lastName}`).join(", ")}</div>` : ""}
         </div>
         <div class="formation-col">
           <h4>Jugendmannschaft</h4>
@@ -1111,12 +1463,12 @@ async function renderFinancialSummary() {
 }
 
 function calculateAccountProjection() {
-  const currentBalance = Number(document.getElementById("proj-current-balance").value) || 0;
-  const youthHome = Number(document.getElementById("proj-youth-home").value) || 0;
-  const youthAway = Number(document.getElementById("proj-youth-away").value) || 0;
-  const firstHome = Number(document.getElementById("proj-first-home").value) || 0;
-  const firstAway = Number(document.getElementById("proj-first-away").value) || 0;
-  const targetBalance = Number(document.getElementById("proj-target-balance").value) || 0;
+  const currentBalance = readMoneyInput("proj-current-balance");
+  const youthHome = readMoneyInput("proj-youth-home");
+  const youthAway = readMoneyInput("proj-youth-away");
+  const firstHome = readMoneyInput("proj-first-home");
+  const firstAway = readMoneyInput("proj-first-away");
+  const targetBalance = readMoneyInput("proj-target-balance");
   const nextIsHome = document.getElementById("proj-next-home").checked;
 
   const deficit = targetBalance - currentBalance;

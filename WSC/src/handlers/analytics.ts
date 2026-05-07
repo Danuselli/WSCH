@@ -93,21 +93,41 @@ export function registerAnalyticsHandlers(): void {
   ipcMain.handle(
     "analytics:promotion-projection",
     (_event, clubId: string) => {
+      // Only youth-team players are eligible for promotion projection
       const players = db
         .prepare(
-          `SELECT id, firstName, lastName, birthDate, marketValue
-          FROM players WHERE clubId = ? AND deletedAt IS NULL AND marketValue < 5000000`
+          `SELECT id, firstName, lastName, birthDate, marketValue, assignedTeam
+          FROM players WHERE clubId = ? AND deletedAt IS NULL AND marketValue < 5000000 AND
+          (assignedTeam = 'youth' OR (assignedTeam IS NULL AND
+            (strftime('%Y', 'now') - strftime('%Y', birthDate) -
+              CASE WHEN strftime('%m-%d', 'now') < strftime('%m-%d', birthDate) THEN 1 ELSE 0 END) < 22))`
         )
         .all(clubId);
 
       const seasonStarts = getNextSeasonStarts(4);
 
+      const allPromoted = new Set<string>();
       const projections = seasonStarts.map(({ date: futureDate, name: seasonName }) => {
-        const promotions = (players as any[])
+        // New promotions this season
+        const newPromotions = (players as any[])
           .filter((p) => {
+            if (allPromoted.has(p.id)) return false;
             const futureAge = calculateAge(p.birthDate, futureDate);
-            return futureAge >= 22 && futureAge <= 25;
+            return futureAge >= 22;
           })
+          .map((p) => {
+            allPromoted.add(p.id);
+            return {
+              playerId: p.id,
+              firstName: p.firstName,
+              lastName: p.lastName,
+              age: calculateAge(p.birthDate, futureDate),
+            };
+          });
+
+        // Cumulative: all players promoted up to and including this season
+        const cumulative = (players as any[])
+          .filter((p) => allPromoted.has(p.id))
           .map((p) => ({
             playerId: p.id,
             firstName: p.firstName,
@@ -115,7 +135,7 @@ export function registerAnalyticsHandlers(): void {
             age: calculateAge(p.birthDate, futureDate),
           }));
 
-        return { season: seasonName, promotions };
+        return { season: seasonName, promotions: cumulative, newCount: newPromotions.length };
       });
 
       return projections;
@@ -132,7 +152,7 @@ export function registerAnalyticsHandlers(): void {
 
     const players = db
       .prepare(`SELECT id, firstName, lastName, wscPlayerId FROM players`)
-      .all(clubId);
+      .all();
 
     const playerMap = new Map(
       (players as any[]).map((p) => [p.id, { name: `${p.firstName} ${p.lastName}`, wscId: p.wscPlayerId }])
