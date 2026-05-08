@@ -59,6 +59,13 @@ contextBridge.exposeInMainWorld("wsch", {
   deleteTeam: (teamId: string) => ipcRenderer.invoke("teams:delete", teamId),
   getTeamCountries: () => ipcRenderer.invoke("teams:get-countries"),
 
+  // Loans
+  getLoansByClub: (clubId: string) => ipcRenderer.invoke("loans:get-by-club", clubId),
+  loanPlayerIn: (payload: any) => ipcRenderer.invoke("loans:create-in", payload),
+  loanPlayerOut: (payload: { playerId: string; clubId: string; endDate: string }) => ipcRenderer.invoke("loans:create-out", payload),
+  endLoan: (loanId: string) => ipcRenderer.invoke("loans:end", loanId),
+  recallLoan: (loanId: string) => ipcRenderer.invoke("loans:recall", loanId),
+
   // Settings / Formations
   saveFormations: (payload: { clubId: string; formations: string }) => ipcRenderer.invoke("settings:save-formations", payload),
   getFormations: (clubId: string) => ipcRenderer.invoke("settings:get-formations", clubId),

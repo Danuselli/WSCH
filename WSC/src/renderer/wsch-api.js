@@ -87,6 +87,13 @@ wsch.bulkImportTeams = (payload) => apiCall("teams:bulk-import", payload);
 wsch.deleteTeam = (teamId) => apiCall("teams:delete", teamId);
 wsch.getTeamCountries = () => apiCall("teams:get-countries");
 
+// Loans
+wsch.getLoansByClub = (clubId) => apiCall("loans:get-by-club", clubId);
+wsch.loanPlayerIn = (payload) => apiCall("loans:create-in", payload);
+wsch.loanPlayerOut = (payload) => apiCall("loans:create-out", payload);
+wsch.endLoan = (loanId) => apiCall("loans:end", loanId);
+wsch.recallLoan = (loanId) => apiCall("loans:recall", loanId);
+
 // Settings / Formations
 wsch.saveFormations = (payload) => apiCall("settings:save-formations", payload);
 wsch.getFormations = (clubId) => apiCall("settings:get-formations", clubId);

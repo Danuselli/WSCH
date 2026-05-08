@@ -527,6 +527,12 @@ function populatePositionSelects() {
       emptyOption +
       POSITIONS.map((pos) => `<option value="${pos}">${pos}</option>`).join("");
   });
+
+  // Loan-in position select
+  const loanPosSelect = document.getElementById("loan-in-position");
+  if (loanPosSelect) {
+    loanPosSelect.innerHTML = POSITIONS.map((pos) => `<option value="${pos}">${pos}</option>`).join("");
+  }
 }
 
 async function addPlayer() {
@@ -1179,6 +1185,7 @@ function refreshCurrentTab() {
     if (idx >= 0 && idx < 4) renderProjection(idx, tabId + "-content");
   }
   else if (tabId === "financial") renderFinancialSummary();
+  else if (tabId === "loans") renderLoans();
 }
 
 // ============================================================================
@@ -1318,6 +1325,8 @@ document.addEventListener("DOMContentLoaded", () => {
   setTimeout(() => {
     const calcBtn = document.getElementById("calc-projection-btn");
     if (calcBtn) calcBtn.addEventListener("click", calculateAccountProjection);
+    const loanInBtn = document.getElementById("loan-in-btn");
+    if (loanInBtn) loanInBtn.addEventListener("click", loanPlayerIn);
   }, 100);
 });
 
@@ -1515,4 +1524,171 @@ function calculateAccountProjection() {
 
   resultBox.innerHTML = html;
   resultBox.className = "result-box";
+}
+
+// ============================================================================
+// LOANS
+// ============================================================================
+
+async function renderLoans() {
+  if (!state.activeClubId) return;
+  try {
+    const loans = await window.wsch.getLoansByClub(state.activeClubId);
+    const loansIn = loans.filter((l) => l.loanType === "in");
+    const loansOut = loans.filter((l) => l.loanType === "out");
+
+    // Active loans table
+    const tbody = document.getElementById("loans-list");
+    if (loans.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6">Keine aktiven Leihen.</td></tr>';
+    } else {
+      tbody.innerHTML = loans
+        .map(
+          (l) => `
+        <tr>
+          <td>${l.firstName} ${l.lastName}</td>
+          <td>${l.loanType === "in" ? "⬅ Geliehen" : "➡ Verliehen"}</td>
+          <td>${l.mainPosition1 || "?"}</td>
+          <td>${formatCurrency(l.marketValue)}</td>
+          <td>${formatDate(l.endDate)}</td>
+          <td>
+            ${l.loanType === "in"
+              ? `<button class="btn-small btn-danger" onclick="endLoan('${l.id}')" title="Leihe beenden (Spieler verschwindet)">Beenden</button>`
+              : `<button class="btn-small" onclick="recallLoan('${l.id}')" title="Zurückberufen">↩ Zurück</button>`
+            }
+          </td>
+        </tr>`
+        )
+        .join("");
+    }
+
+    // Loan-out candidates: all players not already loaned out
+    const allPlayers = state.players.filter((p) => !loansOut.some((l) => l.playerId === p.id));
+    const outTbody = document.getElementById("loans-out-list");
+    if (allPlayers.length === 0) {
+      outTbody.innerHTML = '<tr><td colspan="4">Keine Spieler zum Verleihen verfügbar.</td></tr>';
+    } else {
+      outTbody.innerHTML = allPlayers
+        .map(
+          (p) => `
+        <tr>
+          <td>${p.firstName} ${p.lastName}</td>
+          <td>${(p.positions || []).join(", ")}</td>
+          <td>${formatCurrency(p.marketValue)}</td>
+          <td>
+            <button class="btn-small" onclick="showLoanOutDate('${p.id}')">Verleihen</button>
+          </td>
+        </tr>`
+        )
+        .join("");
+    }
+
+    // Update loan-in count
+    const loanInSection = document.getElementById("loan-in-section");
+    if (loanInSection) {
+      const h3 = loanInSection.querySelector("h3");
+      if (h3) h3.textContent = `Spieler ausleihen (${loansIn.length}/5)`;
+    }
+  } catch (err) {
+    setStatus(`Fehler beim Laden der Leihen: ${err.message}`, "error");
+  }
+}
+
+async function loanPlayerIn() {
+  if (!state.activeClubId) return;
+
+  const firstName = document.getElementById("loan-in-first-name").value.trim();
+  const lastName = document.getElementById("loan-in-last-name").value.trim();
+  const birthDate = document.getElementById("loan-in-birth-date").value;
+  const marketValue = readMoneyInput("loan-in-market-value");
+  const mainPosition1 = document.getElementById("loan-in-position").value;
+  const wscPlayerId = Number(document.getElementById("loan-in-wsc-id").value) || null;
+  const endDate = document.getElementById("loan-in-end-date").value;
+
+  if (!firstName || !lastName || !birthDate || !mainPosition1 || !endDate) {
+    setStatus("Alle Pflichtfelder ausfüllen", "error");
+    return;
+  }
+
+  try {
+    await window.wsch.loanPlayerIn({
+      clubId: state.activeClubId,
+      firstName,
+      lastName,
+      birthDate,
+      marketValue,
+      mainPosition1,
+      endDate,
+      wscPlayerId,
+    });
+
+    // Clear form
+    document.getElementById("loan-in-first-name").value = "";
+    document.getElementById("loan-in-last-name").value = "";
+    document.getElementById("loan-in-birth-date").value = "";
+    document.getElementById("loan-in-market-value").value = "";
+    document.getElementById("loan-in-wsc-id").value = "";
+    document.getElementById("loan-in-end-date").value = "";
+
+    await loadClubData();
+    renderLoans();
+    setStatus(`Leihspieler "${firstName} ${lastName}" hinzugefügt`, "success");
+  } catch (err) {
+    setStatus(`Fehler: ${err.message}`, "error");
+  }
+}
+
+function showLoanOutDate(playerId) {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player) return;
+
+  const endDate = prompt(
+    `"${player.firstName} ${player.lastName}" verleihen.\n\nLeih-Ende (JJJJ-MM-TT):`,
+    new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]
+  );
+  if (!endDate) return;
+
+  loanPlayerOut(playerId, endDate);
+}
+
+async function loanPlayerOut(playerId, endDate) {
+  if (!state.activeClubId) return;
+
+  try {
+    await window.wsch.loanPlayerOut({
+      playerId,
+      clubId: state.activeClubId,
+      endDate,
+    });
+
+    await loadClubData();
+    renderAllTabs();
+    setStatus("Spieler verliehen", "success");
+  } catch (err) {
+    setStatus(`Fehler: ${err.message}`, "error");
+  }
+}
+
+async function endLoan(loanId) {
+  if (!confirm("Leihe beenden? Der Spieler verschwindet aus dem Kader.")) return;
+  try {
+    await window.wsch.endLoan(loanId);
+    await loadClubData();
+    renderAllTabs();
+    setStatus("Leihe beendet", "success");
+  } catch (err) {
+    setStatus(`Fehler: ${err.message}`, "error");
+  }
+}
+
+async function recallLoan(loanId) {
+  if (!confirm("Spieler zurückberufen?")) return;
+  try {
+    await window.wsch.recallLoan(loanId);
+    await loadClubData();
+    renderAllTabs();
+    setStatus("Spieler zurückberufen", "success");
+  } catch (err) {
+    setStatus(`Fehler: ${err.message}`, "error");
+  }
 }

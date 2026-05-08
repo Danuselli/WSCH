@@ -105,6 +105,19 @@ CREATE TABLE IF NOT EXISTS settings (
   FOREIGN KEY (currentSeasonId) REFERENCES seasons(id)
 );
 
+-- Loans (players loaned in/out, max 5 in / 8 out per club)
+CREATE TABLE IF NOT EXISTS loans (
+  id TEXT PRIMARY KEY,
+  playerId TEXT NOT NULL,
+  clubId TEXT NOT NULL,
+  loanType TEXT NOT NULL CHECK(loanType IN ('in', 'out')),
+  startDate TEXT NOT NULL,
+  endDate TEXT NOT NULL,
+  createdAt TEXT NOT NULL,
+  FOREIGN KEY (playerId) REFERENCES players(id),
+  FOREIGN KEY (clubId) REFERENCES clubs(id)
+);
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_players_clubId ON players(clubId);
 CREATE INDEX IF NOT EXISTS idx_players_deletedAt ON players(deletedAt);
@@ -112,4 +125,6 @@ CREATE INDEX IF NOT EXISTS idx_gameStats_playerId ON gameStats(playerId);
 CREATE INDEX IF NOT EXISTS idx_gameStats_gameId ON gameStats(gameId);
 CREATE INDEX IF NOT EXISTS idx_teams_country ON teams(country);
 CREATE INDEX IF NOT EXISTS idx_teams_name ON teams(name);
+CREATE INDEX IF NOT EXISTS idx_loans_playerId ON loans(playerId);
+CREATE INDEX IF NOT EXISTS idx_loans_clubId ON loans(clubId);
 `;

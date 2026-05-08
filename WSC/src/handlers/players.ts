@@ -296,16 +296,17 @@ export function registerPlayerHandlers(): void {
           purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
           sidePosition1, sidePosition2, createdAt, deletedAt
           FROM players WHERE clubId = ? AND deletedAt IS NULL AND
-          assignedTeam = 'first'
+          (assignedTeam = 'first' OR (assignedTeam IS NULL AND
+            ((strftime('%Y', 'now') - strftime('%Y', birthDate) -
+              CASE WHEN strftime('%m-%d', 'now') < strftime('%m-%d', birthDate) THEN 1 ELSE 0 END) >= 22
+             OR marketValue >= 5000000)))
+          AND id NOT IN (SELECT playerId FROM loans WHERE loanType = 'out' AND endDate >= date('now'))
           UNION
-          SELECT id, clubId, firstName, lastName, birthDate, marketValue, assignedTeam,
-          purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
-          sidePosition1, sidePosition2, createdAt, deletedAt
-          FROM players WHERE clubId = ? AND deletedAt IS NULL AND
-          assignedTeam IS NULL AND
-          ((strftime('%Y', 'now') - strftime('%Y', birthDate) -
-            CASE WHEN strftime('%m-%d', 'now') < strftime('%m-%d', birthDate) THEN 1 ELSE 0 END) >= 22
-           OR marketValue >= 5000000)`
+          SELECT p.id, p.clubId, p.firstName, p.lastName, p.birthDate, p.marketValue, p.assignedTeam,
+          p.purchaseDate, p.wasUnemployed, p.purchasePrice, p.sellPrice, p.mainPosition1, p.mainPosition2,
+          p.sidePosition1, p.sidePosition2, p.createdAt, p.deletedAt
+          FROM players p JOIN loans l ON p.id = l.playerId
+          WHERE p.clubId = ? AND l.loanType = 'in' AND l.endDate >= date('now')`
       )
       .all(clubId, clubId);
 
@@ -328,18 +329,14 @@ export function registerPlayerHandlers(): void {
           purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
           sidePosition1, sidePosition2, createdAt, deletedAt
           FROM players WHERE clubId = ? AND deletedAt IS NULL AND
-          assignedTeam = 'youth'
-          UNION
-          SELECT id, clubId, firstName, lastName, birthDate, marketValue, assignedTeam,
-          purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
-          sidePosition1, sidePosition2, createdAt, deletedAt
-          FROM players WHERE clubId = ? AND deletedAt IS NULL AND
-          assignedTeam IS NULL AND
-          ((strftime('%Y', 'now') - strftime('%Y', birthDate) -
-            CASE WHEN strftime('%m-%d', 'now') < strftime('%m-%d', birthDate) THEN 1 ELSE 0 END) < 22
-           AND marketValue < 5000000)`
+          (assignedTeam = 'youth' OR (assignedTeam IS NULL AND
+            ((strftime('%Y', 'now') - strftime('%Y', birthDate) -
+              CASE WHEN strftime('%m-%d', 'now') < strftime('%m-%d', birthDate) THEN 1 ELSE 0 END) < 22
+             AND marketValue < 5000000)))
+          AND id NOT IN (SELECT playerId FROM loans WHERE loanType = 'out' AND endDate >= date('now'))
+          AND id NOT IN (SELECT playerId FROM loans WHERE loanType = 'in' AND endDate >= date('now'))`
       )
-      .all(clubId, clubId);
+      .all(clubId);
 
     return (rows as any[]).map((p) => ({
       ...p,
