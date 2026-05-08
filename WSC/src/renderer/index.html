@@ -301,6 +301,23 @@
       </div>
     </div>
 
+    <!-- LOAN-OUT MODAL -->
+    <div class="modal" id="loan-out-modal" style="display: none">
+      <div class="modal-content">
+        <span class="modal-close">&times;</span>
+        <h3>Spieler verleihen</h3>
+        <p id="loan-out-player-name" style="font-weight:600; margin-bottom:12px;"></p>
+        <div class="form-group">
+          <label>Leih-Ende:</label>
+          <input type="date" id="loan-out-end-date" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn-primary" id="loan-out-confirm-btn">Verleihen</button>
+          <button class="btn-secondary" id="loan-out-cancel-btn">Abbrechen</button>
+        </div>
+      </div>
+    </div>
+
     <script src="wsch-api.js"></script>
     <script src="renderer.js"></script>
   </body>

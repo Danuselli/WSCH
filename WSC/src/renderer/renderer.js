@@ -213,7 +213,7 @@ function groupPlayersByPosition(players, formationKey) {
 }
 
 /** Build horizontal pitch HTML: TW left → ST right. Skips empty columns. */
-function buildFormationHTML(groups, formationKey, teamLabel, teamType) {
+function buildFormationHTML(groups, formationKey, teamLabel, teamType, loanMap) {
   if (!groups || groups.length === 0) {
     return `<div class="formation-empty">Keine Spieler für ${teamLabel}</div>`;
   }
@@ -235,6 +235,9 @@ function buildFormationHTML(groups, formationKey, teamLabel, teamType) {
         for (const entry of group.players) {
           const p = entry.player;
           const shadeClass = entry.matchType === "secondary" ? "fp-secondary" : entry.matchType === "side" ? "fp-side" : "";
+          // Loan coloring
+          const loan = loanMap ? loanMap.get(p.id) : null;
+          const loanClass = loan ? (loan.loanType === "in" ? "fp-loan-in" : loan.loanType === "return" ? "fp-loan-return" : "fp-loan-out") : "";
 
           let actionBtn = "";
           if (teamType === "youth") {
@@ -244,7 +247,7 @@ function buildFormationHTML(groups, formationKey, teamLabel, teamType) {
               actionBtn = `<button class="fp-action fp-demote" onclick="event.stopPropagation();demotePlayer('${p.id}')" title="In Jugendmannschaft verschieben">↓</button>`;
             }
           }
-          html += `<div class="formation-player-h ${shadeClass}" title="${p.firstName} ${p.lastName} — ${formatCurrency(p.marketValue)} [${entry.matchType}]">
+          html += `<div class="formation-player-h ${shadeClass} ${loanClass}" title="${p.firstName} ${p.lastName} — ${formatCurrency(p.marketValue)} [${entry.matchType}]${loan ? ' | ' + (loan.loanType === 'in' ? 'Geliehen' : 'Verliehen') + ' bis ' + formatDate(loan.endDate) : ''}">
             ${actionBtn}
             <span class="fp-name">${p.firstName} ${p.lastName}</span>
             <span class="fp-value">${formatCurrency(p.marketValue)}</span></div>`;
@@ -532,12 +535,9 @@ function populatePositionSelects() {
 function toggleLoanFields() {
   const checked = document.getElementById("player-is-loan").checked;
   document.getElementById("loan-end-group").style.display = checked ? "" : "none";
-  // Show/hide purchase-only fields
+  // Hide purchase-only fields for loans
   document.getElementById("player-purchase-date").parentElement.style.display = checked ? "none" : "";
   document.getElementById("player-purchase-price").parentElement.style.display = checked ? "none" : "";
-  document.getElementById("player-main-pos-2").parentElement.style.display = checked ? "none" : "";
-  document.getElementById("player-side-pos-1").parentElement.style.display = checked ? "none" : "";
-  document.getElementById("player-side-pos-2").parentElement.style.display = checked ? "none" : "";
   document.getElementById("player-was-unemployed").parentElement.style.display = checked ? "none" : "";
 }
 
@@ -561,8 +561,10 @@ async function addPlayer() {
   }
 
   if (isLoan) {
-    // Create loan-in player
     const loanEndDate = document.getElementById("player-loan-end-date").value;
+    const mainPosition2 = document.getElementById("player-main-pos-2").value || null;
+    const sidePosition1 = document.getElementById("player-side-pos-1").value || null;
+    const sidePosition2 = document.getElementById("player-side-pos-2").value || null;
     if (!loanEndDate) {
       setStatus("Leih-Ende erforderlich", "error");
       return;
@@ -570,7 +572,8 @@ async function addPlayer() {
     try {
       await window.wsch.loanPlayerIn({
         clubId: state.activeClubId, firstName, lastName, birthDate,
-        marketValue, mainPosition1, endDate: loanEndDate, wscPlayerId
+        marketValue, mainPosition1, mainPosition2, sidePosition1, sidePosition2,
+        endDate: loanEndDate, wscPlayerId
       });
       clearPlayerForm();
       await loadClubData();
@@ -703,6 +706,7 @@ async function deletePlayer(playerId) {
 }
 
 let pendingSellPlayerId = null;
+let pendingLoanOutPlayerId = null;
 
 function openSellModal(playerId) {
   const player = state.players.find((p) => p.id === playerId);
@@ -990,6 +994,7 @@ async function renderFirstTeam() {
   const container = document.getElementById("first-team-list");
   try {
     const players = await window.wsch.getFirstTeam(state.activeClubId);
+    const loanMap = await getLoanMap();
     if (!players || players.length === 0) {
       container.innerHTML = '<div class="formation-empty">Keine Spieler in der Ersten Mannschaft</div>';
       return;
@@ -997,7 +1002,7 @@ async function renderFirstTeam() {
     const groups = groupPlayersByPosition(players, state.formationFirstTeam);
     container.innerHTML =
       buildFormationSelector("first", state.formationFirstTeam) +
-      buildFormationHTML(groups, state.formationFirstTeam, "Erste Mannschaft", "first");
+      buildFormationHTML(groups, state.formationFirstTeam, "Erste Mannschaft", "first", loanMap);
   } catch (error) {
     container.innerHTML = `<div class="formation-empty">Fehler: ${error.message}</div>`;
   }
@@ -1007,6 +1012,7 @@ async function renderYouthTeam() {
   const container = document.getElementById("youth-team-list");
   try {
     const players = await window.wsch.getYouthTeam(state.activeClubId);
+    const loanMap = await getLoanMap();
     if (!players || players.length === 0) {
       container.innerHTML = '<div class="formation-empty">Keine Spieler in der Jugendmannschaft</div>';
       return;
@@ -1014,7 +1020,7 @@ async function renderYouthTeam() {
     const groups = groupPlayersByPosition(players, state.formationYouthTeam);
     container.innerHTML =
       buildFormationSelector("youth", state.formationYouthTeam) +
-      buildFormationHTML(groups, state.formationYouthTeam, "Jugendmannschaft", "youth");
+      buildFormationHTML(groups, state.formationYouthTeam, "Jugendmannschaft", "youth", loanMap);
   } catch (error) {
     container.innerHTML = `<div class="formation-empty">Fehler: ${error.message}</div>`;
   }
@@ -1381,6 +1387,8 @@ async function initApp() {
     document.getElementById("sell-price-input").addEventListener("keydown", (e) => {
       if (e.key === "Enter") confirmSell();
     });
+    document.getElementById("loan-out-confirm-btn").addEventListener("click", confirmLoanOut);
+    document.getElementById("loan-out-cancel-btn").addEventListener("click", cancelLoanOut);
 
     setStatus("App bereit", "success");
   } catch (error) {
@@ -1427,15 +1435,25 @@ async function renderPromotionCandidates() {
 function getProjectionSeasonStart(index) {
   const now = new Date();
   const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth(); // 0=Jan
+  const currentMonth = now.getMonth();
   let half = currentMonth < 6 ? 2 : 1;
   let year = half === 1 ? currentYear + 1 : currentYear;
   for (let i = 0; i < index; i++) {
     if (half === 1) { half = 2; } else { half = 1; year++; }
   }
-  const month = half === 1 ? 0 : 6; // 0=Jan, 6=Jul
+  const month = half === 1 ? 0 : 6;
   const d = new Date(year, month, 1);
   return d.toISOString().split("T")[0];
+}
+
+async function getLoanMap() {
+  const map = new Map();
+  if (!state.activeClubId) return map;
+  try {
+    const loans = await window.wsch.getLoansByClub(state.activeClubId);
+    loans.forEach((l) => map.set(l.playerId, l));
+  } catch (_) {}
+  return map;
 }
 
 async function renderProjection(seasonIndex, containerId) {
@@ -1480,6 +1498,18 @@ async function renderProjection(seasonIndex, containerId) {
     const futureFirstTeam = [...firstTeamPlayersFiltered, ...promotedPlayers];
     const futureYouthTeam = youthTeamPlayersFiltered.filter(p => !promotedIds.has(p.id));
 
+    // Build loan map for coloring. For returning loan-out players in +1: mark green.
+    const renderLoanMap = new Map();
+    for (const l of loans) {
+      if (l.loanType === "in" && l.endDate >= seasonStart) {
+        renderLoanMap.set(l.playerId, { loanType: "in", endDate: l.endDate });
+      }
+      if (l.loanType === "out" && l.endDate >= seasonStart && seasonIndex === 0) {
+        // Returning from loan in the +1 projection
+        renderLoanMap.set(l.playerId, { loanType: "return", endDate: l.endDate });
+      }
+    }
+
     const proj = state.formationProjection[seasonIndex];
     const firstKey = proj.first;
     const youthKey = proj.youth;
@@ -1496,13 +1526,13 @@ async function renderProjection(seasonIndex, containerId) {
         <div class="formation-col">
           <h4>Erste Mannschaft ${projection.newCount > 0 ? `<span class="promo-badge">+${projection.newCount} Aufsteiger</span>` : ""}</h4>
           ${buildFormationSelector(projFirstPrefix, firstKey)}
-          ${buildFormationHTML(firstGroups, firstKey, "Erste Mannschaft", "")}
+          ${buildFormationHTML(firstGroups, firstKey, "Erste Mannschaft", "", renderLoanMap)}
           ${newPromotedPlayers.length > 0 ? `<div class="promoted-list"><strong>Aufsteiger:</strong> ${newPromotedPlayers.map(p => `${p.firstName} ${p.lastName}`).join(", ")}</div>` : ""}
         </div>
         <div class="formation-col">
           <h4>Jugendmannschaft</h4>
           ${buildFormationSelector(projYouthPrefix, youthKey)}
-          ${buildFormationHTML(youthGroups, youthKey, "Jugendmannschaft", "")}
+          ${buildFormationHTML(youthGroups, youthKey, "Jugendmannschaft", "", renderLoanMap)}
         </div>
       </div>`;
   } catch (error) {
@@ -1627,13 +1657,24 @@ function showLoanOutDate(playerId) {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) return;
 
-  const endDate = prompt(
-    `"${player.firstName} ${player.lastName}" verleihen.\n\nLeih-Ende (JJJJ-MM-TT):`,
-    new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]
-  );
-  if (!endDate) return;
+  pendingLoanOutPlayerId = playerId;
+  document.getElementById("loan-out-player-name").textContent = `${player.firstName} ${player.lastName}`;
+  document.getElementById("loan-out-end-date").value = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+  openModal("loan-out-modal");
+}
 
-  loanPlayerOut(playerId, endDate);
+async function confirmLoanOut() {
+  const playerId = pendingLoanOutPlayerId;
+  const endDate = document.getElementById("loan-out-end-date").value;
+  if (!playerId || !endDate) return;
+  closeModal("loan-out-modal");
+  pendingLoanOutPlayerId = null;
+  await loanPlayerOut(playerId, endDate);
+}
+
+function cancelLoanOut() {
+  pendingLoanOutPlayerId = null;
+  closeModal("loan-out-modal");
 }
 
 async function loanPlayerOut(playerId, endDate) {

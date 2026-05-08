@@ -820,6 +820,51 @@ textarea:focus {
   font-weight: 600;
 }
 
+.formation-player-h.fp-loan-in {
+  background: #fde2e2;
+  border-color: #c94141;
+  box-shadow: 0 1px 4px rgba(200, 60, 60, 0.35);
+}
+
+.formation-player-h.fp-loan-in .fp-name {
+  color: #7a1a1a;
+}
+
+.formation-player-h.fp-loan-in .fp-value {
+  color: #c94141;
+  font-weight: 600;
+}
+
+.formation-player-h.fp-loan-out {
+  background: #e2e8f0;
+  border-color: #8899aa;
+  box-shadow: 0 1px 4px rgba(100, 120, 140, 0.35);
+}
+
+.formation-player-h.fp-loan-out .fp-name {
+  color: #445566;
+}
+
+.formation-player-h.fp-loan-out .fp-value {
+  color: #667788;
+  font-weight: 600;
+}
+
+.formation-player-h.fp-loan-return {
+  background: #d4f5d4;
+  border-color: #2d7e3b;
+  box-shadow: 0 1px 4px rgba(40, 120, 50, 0.35);
+}
+
+.formation-player-h.fp-loan-return .fp-name {
+  color: #1a5a1a;
+}
+
+.formation-player-h.fp-loan-return .fp-value {
+  color: #2d7e3b;
+  font-weight: 600;
+}
+
 /* ── Promote/Demote action buttons on player cards ── */
 .fp-action {
   position: absolute;

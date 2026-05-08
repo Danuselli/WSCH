@@ -34,6 +34,9 @@ export function registerLoanHandlers(): void {
       birthDate: string;
       marketValue: number;
       mainPosition1: string;
+      mainPosition2?: string | null;
+      sidePosition1?: string | null;
+      sidePosition2?: string | null;
       endDate: string;
       wscPlayerId?: number | null;
     }) => {
@@ -50,17 +53,21 @@ export function registerLoanHandlers(): void {
       const createdAt = new Date().toISOString();
       const today = new Date().toISOString().split("T")[0];
 
-      // Create minimal player record (loaned players have no purchase info)
+      // Create minimal player record
       db.prepare(
         `INSERT INTO players (id, clubId, firstName, lastName, birthDate, marketValue,
-        purchaseDate, wasUnemployed, purchasePrice, mainPosition1, wscPlayerId, createdAt, deletedAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        purchaseDate, wasUnemployed, purchasePrice, mainPosition1, mainPosition2,
+        sidePosition1, sidePosition2, wscPlayerId, createdAt, deletedAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         playerId, payload.clubId,
         payload.firstName.trim(), payload.lastName.trim(),
         payload.birthDate, payload.marketValue,
         today, 0, 0,
         payload.mainPosition1,
+        payload.mainPosition2?.trim() || null,
+        payload.sidePosition1?.trim() || null,
+        payload.sidePosition2?.trim() || null,
         payload.wscPlayerId || null,
         createdAt, null
       );
