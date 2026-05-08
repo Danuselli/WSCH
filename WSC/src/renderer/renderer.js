@@ -893,27 +893,58 @@ async function renderPlayersList() {
   const tbody = document.getElementById("all-players-list");
   try {
     const allPlayers = await window.wsch.getAllPlayers();
+    let loans = [];
+    if (state.activeClubId) {
+      try { loans = await window.wsch.getLoansByClub(state.activeClubId); } catch (_) {}
+    }
+    const loanMap = new Map();
+    loans.forEach((l) => loanMap.set(l.playerId, l));
+
+    // Update loan-in counter
+    const loansInCount = loans.filter((l) => l.loanType === "in").length;
+    const title = document.getElementById("loan-in-title");
+    if (title) title.textContent = `Leihspieler (${loansInCount}/5)`;
+
     tbody.innerHTML = allPlayers
       .filter((p) => !p.deletedAt)
       .map(
-        (player) => `
+        (player) => {
+          const loan = loanMap.get(player.id);
+          let loanStatus = "—";
+          let loanActions = "";
+
+          if (loan) {
+            if (loan.loanType === "in") {
+              loanStatus = `⬅ Bis ${formatDate(loan.endDate)}`;
+              loanActions = `<button class="btn-small btn-danger" onclick="endLoan('${loan.id}')">Beenden</button>`;
+            } else {
+              loanStatus = `➡ Bis ${formatDate(loan.endDate)}`;
+              loanActions = `<button class="btn-small" onclick="recallLoan('${loan.id}')">↩ Zurück</button>`;
+            }
+          } else if (player.marketValue <= 20000000 && player.clubId === state.activeClubId && !loanMap.has(player.id)) {
+            loanActions = `<button class="btn-small" onclick="showLoanOutDate('${player.id}')">Verleihen</button>`;
+          }
+
+          return `
     <tr>
       <td>${player.clubName || "—"}</td>
       <td>${player.firstName} ${player.lastName}</td>
       <td>${player.age || "?"}</td>
       <td>${(player.positions || []).join(", ")}</td>
       <td>${formatCurrency(player.marketValue)}</td>
+      <td>${loanStatus}</td>
       <td>
         <button class="btn-small" onclick="editPlayerModal('${player.id}')">Bearbeiten</button>
         <button class="btn-small" onclick="openSellModal('${player.id}')">Verkaufen</button>
         <button class="btn-small btn-danger" onclick="deletePlayer('${player.id}')">Löschen</button>
+        ${loanActions}
       </td>
-    </tr>
-  `
+    </tr>`;
+        }
       )
       .join("");
   } catch (error) {
-    tbody.innerHTML = `<tr><td colspan="6">Fehler: ${error.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7">Fehler: ${error.message}</td></tr>`;
   }
 }
 
@@ -1185,7 +1216,6 @@ function refreshCurrentTab() {
     if (idx >= 0 && idx < 4) renderProjection(idx, tabId + "-content");
   }
   else if (tabId === "financial") renderFinancialSummary();
-  else if (tabId === "loans") renderLoans();
 }
 
 // ============================================================================
@@ -1530,70 +1560,6 @@ function calculateAccountProjection() {
 // LOANS
 // ============================================================================
 
-async function renderLoans() {
-  if (!state.activeClubId) return;
-  try {
-    const loans = await window.wsch.getLoansByClub(state.activeClubId);
-    const loansIn = loans.filter((l) => l.loanType === "in");
-    const loansOut = loans.filter((l) => l.loanType === "out");
-
-    // Active loans table
-    const tbody = document.getElementById("loans-list");
-    if (loans.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6">Keine aktiven Leihen.</td></tr>';
-    } else {
-      tbody.innerHTML = loans
-        .map(
-          (l) => `
-        <tr>
-          <td>${l.firstName} ${l.lastName}</td>
-          <td>${l.loanType === "in" ? "⬅ Geliehen" : "➡ Verliehen"}</td>
-          <td>${l.mainPosition1 || "?"}</td>
-          <td>${formatCurrency(l.marketValue)}</td>
-          <td>${formatDate(l.endDate)}</td>
-          <td>
-            ${l.loanType === "in"
-              ? `<button class="btn-small btn-danger" onclick="endLoan('${l.id}')" title="Leihe beenden (Spieler verschwindet)">Beenden</button>`
-              : `<button class="btn-small" onclick="recallLoan('${l.id}')" title="Zurückberufen">↩ Zurück</button>`
-            }
-          </td>
-        </tr>`
-        )
-        .join("");
-    }
-
-    // Loan-out candidates: players not loaned out and market value ≤ 20M
-    const allPlayers = state.players.filter((p) => !loansOut.some((l) => l.playerId === p.id) && p.marketValue <= 20000000);
-    const outTbody = document.getElementById("loans-out-list");
-    if (allPlayers.length === 0) {
-      outTbody.innerHTML = '<tr><td colspan="4">Keine Spieler zum Verleihen verfügbar.</td></tr>';
-    } else {
-      outTbody.innerHTML = allPlayers
-        .map(
-          (p) => `
-        <tr>
-          <td>${p.firstName} ${p.lastName}</td>
-          <td>${(p.positions || []).join(", ")}</td>
-          <td>${formatCurrency(p.marketValue)}</td>
-          <td>
-            <button class="btn-small" onclick="showLoanOutDate('${p.id}')">Verleihen</button>
-          </td>
-        </tr>`
-        )
-        .join("");
-    }
-
-    // Update loan-in count
-    const loanInSection = document.getElementById("loan-in-section");
-    if (loanInSection) {
-      const h3 = loanInSection.querySelector("h3");
-      if (h3) h3.textContent = `Spieler ausleihen (${loansIn.length}/5)`;
-    }
-  } catch (err) {
-    setStatus(`Fehler beim Laden der Leihen: ${err.message}`, "error");
-  }
-}
-
 async function loanPlayerIn() {
   if (!state.activeClubId) return;
 
@@ -1631,7 +1597,7 @@ async function loanPlayerIn() {
     document.getElementById("loan-in-end-date").value = "";
 
     await loadClubData();
-    renderLoans();
+    renderPlayersList();
     setStatus(`Leihspieler "${firstName} ${lastName}" hinzugefügt`, "success");
   } catch (err) {
     setStatus(`Fehler: ${err.message}`, "error");
@@ -1675,6 +1641,7 @@ async function endLoan(loanId) {
     await window.wsch.endLoan(loanId);
     await loadClubData();
     renderAllTabs();
+    renderPlayersList();
     setStatus("Leihe beendet", "success");
   } catch (err) {
     setStatus(`Fehler: ${err.message}`, "error");
@@ -1687,6 +1654,7 @@ async function recallLoan(loanId) {
     await window.wsch.recallLoan(loanId);
     await loadClubData();
     renderAllTabs();
+    renderPlayersList();
     setStatus("Spieler zurückberufen", "success");
   } catch (err) {
     setStatus(`Fehler: ${err.message}`, "error");

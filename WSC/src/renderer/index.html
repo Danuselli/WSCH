@@ -31,7 +31,6 @@
         <button class="tab-btn" data-tab="projection-4">Saison +4</button>
         <button class="tab-btn" data-tab="financial">Gewinn/Verlust</button>
         <button class="tab-btn" data-tab="projection-account">Kontoprognose</button>
-        <button class="tab-btn" data-tab="loans">Leihen</button>
       </nav>
 
       <main class="tabs-content">
@@ -113,6 +112,41 @@
             <button class="btn-primary" id="add-player-btn">Spieler hinzufügen</button>
           </div>
 
+          <div class="form-card">
+            <h3 id="loan-in-title">Leihspieler (max. 5)</h3>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Vorname:</label>
+                <input type="text" id="loan-in-first-name" placeholder="Vorname" />
+              </div>
+              <div class="form-group">
+                <label>Nachname:</label>
+                <input type="text" id="loan-in-last-name" placeholder="Nachname" />
+              </div>
+              <div class="form-group">
+                <label>Geburtsdatum:</label>
+                <input type="date" id="loan-in-birth-date" />
+              </div>
+              <div class="form-group">
+                <label>Marktwert (€):</label>
+                <input type="text" class="money-input" id="loan-in-market-value" placeholder="0" />
+              </div>
+              <div class="form-group">
+                <label>Hauptposition:</label>
+                <select id="loan-in-position"></select>
+              </div>
+              <div class="form-group">
+                <label>WSC-Spieler-ID (optional):</label>
+                <input type="number" id="loan-in-wsc-id" placeholder="z.B. 49264" />
+              </div>
+              <div class="form-group">
+                <label>Leih-Ende:</label>
+                <input type="date" id="loan-in-end-date" />
+              </div>
+            </div>
+            <button class="btn-primary" id="loan-in-btn">Ausleihen</button>
+          </div>
+
           <div class="players-list">
             <h3>Spielerliste</h3>
             <table class="players-table">
@@ -123,6 +157,7 @@
                   <th>Alter</th>
                   <th>Positionen</th>
                   <th>Marktwert</th>
+                  <th>Leihstatus</th>
                   <th>Aktionen</th>
                 </tr>
               </thead>
@@ -232,79 +267,6 @@
             <button class="btn-primary" id="calc-projection-btn">Prognose berechnen</button>
           </div>
           <div id="projection-result" class="result-box"></div>
-        </section>
-
-        <!-- LOANS TAB -->
-        <section class="tab-section" id="loans">
-          <h2>Leihen</h2>
-
-          <div class="form-card" id="loan-in-section">
-            <h3>Spieler ausleihen (max. 5)</h3>
-            <div class="form-grid">
-              <div class="form-group">
-                <label>Vorname:</label>
-                <input type="text" id="loan-in-first-name" placeholder="Vorname" />
-              </div>
-              <div class="form-group">
-                <label>Nachname:</label>
-                <input type="text" id="loan-in-last-name" placeholder="Nachname" />
-              </div>
-              <div class="form-group">
-                <label>Geburtsdatum:</label>
-                <input type="date" id="loan-in-birth-date" />
-              </div>
-              <div class="form-group">
-                <label>Marktwert (€):</label>
-                <input type="text" class="money-input" id="loan-in-market-value" placeholder="0" />
-              </div>
-              <div class="form-group">
-                <label>Hauptposition:</label>
-                <select id="loan-in-position"></select>
-              </div>
-              <div class="form-group">
-                <label>WSC-Spieler-ID (optional):</label>
-                <input type="number" id="loan-in-wsc-id" placeholder="z.B. 49264" />
-              </div>
-              <div class="form-group">
-                <label>Leih-Ende:</label>
-                <input type="date" id="loan-in-end-date" />
-              </div>
-            </div>
-            <button class="btn-primary" id="loan-in-btn">Ausleihen</button>
-          </div>
-
-          <div class="players-list">
-            <h3>Aktive Leihen</h3>
-            <table class="players-table">
-              <thead>
-                <tr>
-                  <th>Spieler</th>
-                  <th>Typ</th>
-                  <th>Position</th>
-                  <th>Marktwert</th>
-                  <th>Bis</th>
-                  <th>Aktion</th>
-                </tr>
-              </thead>
-              <tbody id="loans-list"></tbody>
-            </table>
-          </div>
-
-          <div class="players-list">
-            <h3>Spieler verleihen (max. 8)</h3>
-            <p style="color: var(--muted);">Nutze den ↓-Button in der Ersten Mannschaft oder Jugend, um einen Spieler zu verleihen.</p>
-            <table class="players-table">
-              <thead>
-                <tr>
-                  <th>Spieler</th>
-                  <th>Position</th>
-                  <th>Marktwert</th>
-                  <th>Aktion</th>
-                </tr>
-              </thead>
-              <tbody id="loans-out-list"></tbody>
-            </table>
-          </div>
         </section>
       </main>
 
