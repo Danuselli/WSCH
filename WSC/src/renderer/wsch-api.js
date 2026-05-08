@@ -67,16 +67,21 @@ wsch.getNextSeasons = (clubId, count) => apiCall("seasons:get-next", clubId, cou
 // Games
 wsch.createGame = (payload) => apiCall("games:create", payload);
 wsch.getGamesBySeason = (seasonId) => apiCall("games:get-by-season", seasonId);
+wsch.getGamesByClub = (clubId) => apiCall("games:get-by-club", clubId);
+wsch.deleteGame = (gameId) => apiCall("games:delete", gameId);
 
 // Game Stats
 wsch.addGameStat = (payload) => apiCall("game-stats:add", payload);
 wsch.getGameStatsByGame = (gameId) => apiCall("game-stats:get-by-game", gameId);
 wsch.getGameStatsByPlayer = (playerId) => apiCall("game-stats:get-by-player", playerId);
+wsch.getGameStatsWithNames = (gameId) => apiCall("game-stats:get-with-names", gameId);
+wsch.getScoutingStats = (clubId) => apiCall("game-stats:scouting", clubId);
 
 // Analytics
 wsch.getPromotionEligible = (clubId) => apiCall("analytics:promotion-eligible", clubId);
 wsch.getPromotionProjection = (clubId) => apiCall("analytics:promotion-projection", clubId);
 wsch.getFinancialSummary = (clubId) => apiCall("analytics:financial-summary", clubId);
+wsch.addRetroTransfer = (payload) => apiCall("transfers:add-retro", payload);
 wsch.getAccountProjection = (payload) => apiCall("analytics:account-projection", payload);
 wsch.getPlayerStats = (playerId) => apiCall("analytics:player-stats", playerId);
 

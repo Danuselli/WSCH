@@ -17,10 +17,12 @@ export function registerGameHandlers(): void {
         seasonId: string;
         gameDate: string;
         gameType: string;
+        opponentName?: string;
       }
     ) => {
       const gameDate = payload.gameDate.trim();
       const gameType = payload.gameType.trim();
+      const opponentName = (payload.opponentName || "").trim();
 
       if (!gameDate || !gameType) {
         throw new Error("Game date and type are required.");
@@ -34,10 +36,10 @@ export function registerGameHandlers(): void {
       const createdAt = new Date().toISOString();
 
       const stmt = db.prepare(
-        `INSERT INTO games (id, clubId, seasonId, gameDate, gameType, createdAt)
-        VALUES (?, ?, ?, ?, ?, ?)`
+        `INSERT INTO games (id, clubId, seasonId, gameDate, gameType, opponentName, createdAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`
       );
-      stmt.run(id, payload.clubId, payload.seasonId, gameDate, gameType, createdAt);
+      stmt.run(id, payload.clubId, payload.seasonId, gameDate, gameType, opponentName || null, createdAt);
 
       return {
         id,
@@ -154,4 +156,48 @@ export function registerGameHandlers(): void {
       return rows;
     }
   );
+
+  // Get all games for a club (across seasons)
+  ipcMain.handle("games:get-by-club", (_event, clubId: string) => {
+    const rows = db.prepare(
+      `SELECT g.id, g.clubId, g.seasonId, g.gameDate, g.gameType, g.opponentTeamId, g.opponentName,
+        s.name as seasonName, g.createdAt
+      FROM games g LEFT JOIN seasons s ON g.seasonId = s.id
+      WHERE g.clubId = ? ORDER BY g.gameDate DESC`
+    ).all(clubId);
+    return rows;
+  });
+
+  // Delete a game and its stats
+  ipcMain.handle("games:delete", (_event, gameId: string) => {
+    db.prepare("DELETE FROM gameStats WHERE gameId = ?").run(gameId);
+    db.prepare("DELETE FROM games WHERE id = ?").run(gameId);
+    return { ok: true };
+  });
+
+  // Get game stats with player names
+  ipcMain.handle("game-stats:get-with-names", (_event, gameId: string) => {
+    const rows = db.prepare(
+      `SELECT gs.id, gs.playerId, gs.gameId, gs.rating, gs.goals, gs.assists,
+        gs.substitutionIn, gs.substitutionOut, gs.createdAt,
+        p.firstName, p.lastName
+      FROM gameStats gs LEFT JOIN players p ON gs.playerId = p.id
+      WHERE gs.gameId = ? ORDER BY gs.createdAt`
+    ).all(gameId);
+    return rows;
+  });
+
+  // Get aggregated scouting stats per player for a club
+  ipcMain.handle("game-stats:scouting", (_event, clubId: string) => {
+    const rows = db.prepare(
+      `SELECT p.id as playerId, p.firstName, p.lastName, p.marketValue, p.mainPosition1,
+        COUNT(gs.id) as games, SUM(gs.goals) as totalGoals, SUM(gs.assists) as totalAssists,
+        ROUND(AVG(gs.rating), 1) as avgRating
+      FROM players p
+      LEFT JOIN gameStats gs ON p.id = gs.playerId
+      WHERE p.clubId = ? AND p.deletedAt IS NULL
+      GROUP BY p.id ORDER BY avgRating DESC, totalGoals DESC`
+    ).all(clubId);
+    return rows;
+  });
 }

@@ -39,16 +39,21 @@ contextBridge.exposeInMainWorld("wsch", {
   // Games
   createGame: (payload: any) => ipcRenderer.invoke("games:create", payload),
   getGamesBySeason: (seasonId: string) => ipcRenderer.invoke("games:get-by-season", seasonId),
+  getGamesByClub: (clubId: string) => ipcRenderer.invoke("games:get-by-club", clubId),
+  deleteGame: (gameId: string) => ipcRenderer.invoke("games:delete", gameId),
 
   // Game Stats
   addGameStat: (payload: any) => ipcRenderer.invoke("game-stats:add", payload),
   getGameStatsByGame: (gameId: string) => ipcRenderer.invoke("game-stats:get-by-game", gameId),
   getGameStatsByPlayer: (playerId: string) => ipcRenderer.invoke("game-stats:get-by-player", playerId),
+  getGameStatsWithNames: (gameId: string) => ipcRenderer.invoke("game-stats:get-with-names", gameId),
+  getScoutingStats: (clubId: string) => ipcRenderer.invoke("game-stats:scouting", clubId),
 
   // Analytics
   getPromotionEligible: (clubId: string) => ipcRenderer.invoke("analytics:promotion-eligible", clubId),
   getPromotionProjection: (clubId: string) => ipcRenderer.invoke("analytics:promotion-projection", clubId),
   getFinancialSummary: (clubId: string) => ipcRenderer.invoke("analytics:financial-summary", clubId),
+  addRetroTransfer: (payload: any) => ipcRenderer.invoke("transfers:add-retro", payload),
   getAccountProjection: (payload: any) => ipcRenderer.invoke("analytics:account-projection", payload),
   getPlayerStats: (playerId: string) => ipcRenderer.invoke("analytics:player-stats", playerId),
 

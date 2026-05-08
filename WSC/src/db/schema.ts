@@ -83,10 +83,11 @@ CREATE TABLE IF NOT EXISTS gameStats (
 -- Transfers (buy/sell history)
 CREATE TABLE IF NOT EXISTS transfers (
   id TEXT PRIMARY KEY,
-  playerId TEXT NOT NULL,
+  playerId TEXT,
   clubId TEXT NOT NULL,
   transferType TEXT NOT NULL,
   price REAL NOT NULL,
+  playerName TEXT,
   transferDate TEXT NOT NULL,
   createdAt TEXT NOT NULL,
   FOREIGN KEY (playerId) REFERENCES players(id),

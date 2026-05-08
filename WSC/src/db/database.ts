@@ -51,6 +51,7 @@ class SqlJsDatabase {
     const migrations = [
       "ALTER TABLE settings ADD COLUMN formations TEXT DEFAULT NULL",
       "ALTER TABLE clubs ADD COLUMN takeoverDate TEXT DEFAULT NULL",
+      "ALTER TABLE transfers ADD COLUMN playerName TEXT DEFAULT NULL",
       "UPDATE players SET assignedTeam = NULL WHERE assignedTeam = 'youth'",
     ];
     for (const sql of migrations) {

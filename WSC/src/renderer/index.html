@@ -23,12 +23,15 @@
         <button class="tab-btn is-active" data-tab="config">Konfiguration</button>
         <button class="tab-btn" data-tab="add-player">Spieler hinzufügen</button>
         <button class="tab-btn" data-tab="first-team">Erste Mannschaft</button>
+        <button class="tab-btn" data-tab="season">Saison</button>
         <button class="tab-btn" data-tab="youth-team">Jugendmannschaft</button>
+        <button class="tab-btn" data-tab="youth-season">Jugendsaison</button>
         <button class="tab-btn" data-tab="promotion">Ausberufung</button>
         <button class="tab-btn" data-tab="projection-1">Nächste Saison</button>
         <button class="tab-btn" data-tab="projection-2">Saison +2</button>
         <button class="tab-btn" data-tab="projection-3">Saison +3</button>
         <button class="tab-btn" data-tab="projection-4">Saison +4</button>
+        <button class="tab-btn" data-tab="scouting">Scouting</button>
         <button class="tab-btn" data-tab="financial">Gewinn/Verlust</button>
         <button class="tab-btn" data-tab="projection-account">Kontoprognose</button>
       </nav>
@@ -149,10 +152,41 @@
           <div id="first-team-list"></div>
         </section>
 
+        <!-- SEASON TAB -->
+        <section class="tab-section" id="season">
+          <h2>Spiele – Erste Mannschaft</h2>
+          <div class="form-card">
+            <h3>Spiel hinzufügen</h3>
+            <div class="form-grid" style="grid-template-columns: 1fr 1fr 1fr 1fr;">
+              <div class="form-group"><label>Datum:</label><input type="date" id="season-game-date" /></div>
+              <div class="form-group"><label>Typ:</label><select id="season-game-type"><option value="home">Heim</option><option value="away">Auswärts</option></select></div>
+              <div class="form-group"><label>Gegner:</label><input type="text" id="season-game-opponent" placeholder="Gegner" /></div>
+            </div>
+            <button class="btn-primary" id="season-add-game-btn">Spiel hinzufügen</button>
+            <button class="btn-secondary" id="season-upload-btn" style="margin-left:8px;">📤 Spielplan importieren (Dummy)</button>
+          </div>
+          <div class="players-list"><h3>Spiele</h3><table class="players-table"><thead><tr><th>Datum</th><th>Typ</th><th>Gegner</th><th>Stats</th><th>Aktion</th></tr></thead><tbody id="season-games-list"></tbody></table></div>
+        </section>
+
         <!-- YOUTH TEAM TAB -->
         <section class="tab-section" id="youth-team">
           <h2>Jugendmannschaft</h2>
           <div id="youth-team-list"></div>
+        </section>
+
+        <!-- YOUTH SEASON TAB -->
+        <section class="tab-section" id="youth-season">
+          <h2>Spiele – Jugendmannschaft</h2>
+          <div class="form-card">
+            <h3>Jugendspiel hinzufügen</h3>
+            <div class="form-grid" style="grid-template-columns: 1fr 1fr 1fr 1fr;">
+              <div class="form-group"><label>Datum:</label><input type="date" id="youth-game-date" /></div>
+              <div class="form-group"><label>Typ:</label><select id="youth-game-type"><option value="home">Heim</option><option value="away">Auswärts</option></select></div>
+              <div class="form-group"><label>Gegner:</label><input type="text" id="youth-game-opponent" placeholder="Gegner" /></div>
+            </div>
+            <button class="btn-primary" id="youth-add-game-btn">Spiel hinzufügen</button>
+          </div>
+          <div class="players-list"><h3>Jugendspiele</h3><table class="players-table"><thead><tr><th>Datum</th><th>Typ</th><th>Gegner</th><th>Stats</th><th>Aktion</th></tr></thead><tbody id="youth-games-list"></tbody></table></div>
         </section>
 
         <!-- PROMOTION TAB -->
@@ -186,6 +220,7 @@
         <!-- FINANCIAL TAB -->
         <section class="tab-section" id="financial">
           <h2>Gewinn/Verlust Übersicht</h2>
+          <button class="btn-secondary" id="retro-transfer-btn" style="margin-bottom:12px;">+ Transfer nachtragen</button>
           <div class="financial-summary">
             <div class="summary-stats" id="financial-stats"></div>
             <table class="financial-table">
@@ -244,6 +279,12 @@
             <button class="btn-primary" id="calc-projection-btn">Prognose berechnen</button>
           </div>
           <div id="projection-result" class="result-box"></div>
+        </section>
+
+        <!-- SCOUTING TAB -->
+        <section class="tab-section" id="scouting">
+          <h2>Scouting</h2>
+          <div class="players-list"><table class="players-table"><thead><tr><th>Spieler</th><th>Position</th><th>Spiele</th><th>Tore</th><th>Assists</th><th>Ø Rating</th><th>Marktwert</th></tr></thead><tbody id="scouting-list"></tbody></table></div>
         </section>
       </main>
 
@@ -311,14 +352,31 @@
         <span class="modal-close">&times;</span>
         <h3>Spieler verleihen</h3>
         <p id="loan-out-player-name" style="font-weight:600; margin-bottom:12px;"></p>
-        <div class="form-group">
-          <label>Leih-Ende:</label>
-          <input type="date" id="loan-out-end-date" />
-        </div>
-        <div class="modal-actions">
-          <button class="btn-primary" id="loan-out-confirm-btn">Verleihen</button>
-          <button class="btn-secondary" id="loan-out-cancel-btn">Abbrechen</button>
-        </div>
+        <div class="form-group"><label>Leih-Ende:</label><input type="date" id="loan-out-end-date" /></div>
+        <div class="modal-actions"><button class="btn-primary" id="loan-out-confirm-btn">Verleihen</button><button class="btn-secondary" id="loan-out-cancel-btn">Abbrechen</button></div>
+      </div>
+    </div>
+
+    <!-- GAME STATS MODAL -->
+    <div class="modal" id="game-stats-modal" style="display: none">
+      <div class="modal-content" style="max-width:700px;">
+        <span class="modal-close">&times;</span>
+        <h3 id="game-stats-title">Spielstatistiken</h3>
+        <div id="game-stats-body"></div>
+        <div class="modal-actions"><button class="btn-primary" id="game-stats-save-btn">Speichern</button><button class="btn-secondary" id="game-stats-cancel-btn">Abbrechen</button></div>
+      </div>
+    </div>
+
+    <!-- RETRO TRANSFER MODAL -->
+    <div class="modal" id="retro-transfer-modal" style="display: none">
+      <div class="modal-content">
+        <span class="modal-close">&times;</span>
+        <h3>Transfer nachtragen</h3>
+        <div class="form-group"><label>Spielername:</label><input type="text" id="retro-player-name" placeholder="Spielername" /></div>
+        <div class="form-group"><label>Typ:</label><select id="retro-transfer-type"><option value="sale">Verkauf</option><option value="purchase">Kauf</option></select></div>
+        <div class="form-group"><label>Betrag (€):</label><input type="text" class="money-input" id="retro-transfer-price" placeholder="0" /></div>
+        <div class="form-group"><label>Datum:</label><input type="date" id="retro-transfer-date" /></div>
+        <div class="modal-actions"><button class="btn-primary" id="retro-transfer-save-btn">Speichern</button><button class="btn-secondary" id="retro-transfer-cancel-btn">Abbrechen</button></div>
       </div>
     </div>
 

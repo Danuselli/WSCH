@@ -298,4 +298,23 @@ export function registerAnalyticsHandlers(): void {
       avgRating: avgRating.toFixed(2),
     };
   });
+
+  // Add retroactive transfer (past income/expense without player link)
+  ipcMain.handle(
+    "transfers:add-retro",
+    (_event, payload: {
+      clubId: string;
+      transferType: string;
+      price: number;
+      transferDate: string;
+      playerName: string;
+    }) => {
+      const id = `retro-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+      const createdAt = new Date().toISOString();
+      db.prepare(
+        "INSERT INTO transfers (id, playerId, clubId, transferType, price, playerName, transferDate, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run(id, "retro", payload.clubId, payload.transferType, payload.price, payload.playerName.trim(), payload.transferDate, createdAt);
+      return { ok: true };
+    }
+  );
 }

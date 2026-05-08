@@ -714,6 +714,7 @@ async function deletePlayer(playerId) {
 
 let pendingSellPlayerId = null;
 let pendingLoanOutPlayerId = null;
+let pendingGameStatsGameId = null;
 
 function openSellModal(playerId) {
   const player = state.players.find((p) => p.id === playerId);
@@ -1267,6 +1268,9 @@ function refreshCurrentTab() {
     if (idx >= 0 && idx < 4) renderProjection(idx, tabId + "-content");
   }
   else if (tabId === "financial") renderFinancialSummary();
+  else if (tabId === "season") renderSeasonGames();
+  else if (tabId === "youth-season") renderYouthSeasonGames();
+  else if (tabId === "scouting") renderScouting();
 }
 
 // ============================================================================
@@ -1396,6 +1400,20 @@ async function initApp() {
     });
     document.getElementById("loan-out-confirm-btn").addEventListener("click", confirmLoanOut);
     document.getElementById("loan-out-cancel-btn").addEventListener("click", cancelLoanOut);
+
+    // Season games
+    document.getElementById("season-add-game-btn").addEventListener("click", () => addSeasonGame(state.activeClubId, "season-game-date", "season-game-type", "season-game-opponent", "season-games-list"));
+    document.getElementById("youth-add-game-btn").addEventListener("click", () => addSeasonGame(state.activeClubId, "youth-game-date", "youth-game-type", "youth-game-opponent", "youth-games-list"));
+    document.getElementById("season-upload-btn").addEventListener("click", () => setStatus("Spielplan-Upload (Parser folgt)", "ok"));
+
+    // Game stats modal
+    document.getElementById("game-stats-save-btn").addEventListener("click", saveGameStats);
+    document.getElementById("game-stats-cancel-btn").addEventListener("click", () => { closeModal("game-stats-modal"); pendingGameStatsGameId = null; });
+
+    // Retro transfer
+    document.getElementById("retro-transfer-save-btn").addEventListener("click", saveRetroTransfer);
+    document.getElementById("retro-transfer-cancel-btn").addEventListener("click", () => closeModal("retro-transfer-modal"));
+    document.getElementById("retro-transfer-btn").addEventListener("click", openRetroTransfer);
 
     setStatus("App bereit", "success");
   } catch (error) {
@@ -1686,6 +1704,160 @@ function calculateAccountProjection() {
 
   resultBox.innerHTML = html;
   resultBox.className = "result-box";
+}
+
+// ============================================================================
+// SEASON GAMES
+// ============================================================================
+
+async function renderSeasonGames() {
+  if (!state.activeClubId) return;
+  await renderGamesForTarget("season-games-list", "season-game-date", "season-game-type", "season-game-opponent", state.activeClubId);
+}
+
+async function renderYouthSeasonGames() {
+  if (!state.activeClubId) return;
+  await renderGamesForTarget("youth-games-list", "youth-game-date", "youth-game-type", "youth-game-opponent", state.activeClubId);
+}
+
+async function renderGamesForTarget(listId, dateId, typeId, oppId, clubId) {
+  const tbody = document.getElementById(listId);
+  try {
+    const games = await window.wsch.getGamesByClub(clubId);
+    if (games.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5">Keine Spiele.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = games.map((g) => `
+      <tr>
+        <td>${formatDate(g.gameDate)}</td>
+        <td>${g.gameType === "home" ? "🏠 Heim" : "✈ Auswärts"}</td>
+        <td>${g.opponentName || "—"}</td>
+        <td><button class="btn-small" onclick="openGameStats('${g.id}')">Stats</button></td>
+        <td><button class="btn-small btn-danger" onclick="deleteSeasonGame('${g.id}', '${listId}')">Löschen</button></td>
+      </tr>`).join("");
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="5">Fehler: ${err.message}</td></tr>`;
+  }
+}
+
+async function addSeasonGame(clubId, dateId, typeId, oppId, listId) {
+  const date = document.getElementById(dateId).value;
+  const type = document.getElementById(typeId).value;
+  const opp = document.getElementById(oppId).value.trim();
+  if (!date) { setStatus("Datum erforderlich", "error"); return; }
+  try {
+    const season = await window.wsch.getOrCreateSeason(clubId);
+    await window.wsch.createGame({ clubId, gameDate: date, gameType: type, seasonId: season.id, opponentName: opp });
+    document.getElementById(dateId).value = "";
+    document.getElementById(oppId).value = "";
+    await renderGamesForTarget(listId, dateId, typeId, oppId, clubId);
+    setStatus("Spiel hinzugefügt", "success");
+  } catch (err) { setStatus(`Fehler: ${err.message}`, "error"); }
+}
+
+async function openGameStats(gameId) {
+  const stats = await window.wsch.getGameStatsWithNames(gameId);
+  const players = state.players;
+  const body = document.getElementById("game-stats-body");
+  body.innerHTML = `
+    <div class="players-list" style="max-height:400px;overflow-y:auto;">
+      <table class="players-table"><thead><tr><th>Spieler</th><th>Rating</th><th>Tore</th><th>Assists</th><th>Einw.</th><th>Ausw.</th></tr></thead><tbody>
+      ${players.map((p) => {
+        const stat = stats.find((s) => s.playerId === p.id) || {};
+        return `<tr>
+          <td>${p.firstName} ${p.lastName}</td>
+          <td><input type="number" class="stat-rating" data-pid="${p.id}" value="${stat.rating || ''}" min="0" max="10" step="0.1" style="width:60px;"/></td>
+          <td><input type="number" class="stat-goals" data-pid="${p.id}" value="${stat.goals || 0}" min="0" style="width:50px;"/></td>
+          <td><input type="number" class="stat-assists" data-pid="${p.id}" value="${stat.assists || 0}" min="0" style="width:50px;"/></td>
+          <td><input type="number" class="stat-in" data-pid="${p.id}" value="${stat.substitutionIn || ''}" min="1" style="width:50px;"/></td>
+          <td><input type="number" class="stat-out" data-pid="${p.id}" value="${stat.substitutionOut || ''}" min="1" style="width:50px;"/></td>
+        </tr>`;
+      }).join("")}
+      </tbody></table>
+    </div>`;
+  document.getElementById("game-stats-title").textContent = "Spielstatistiken";
+  pendingGameStatsGameId = gameId;
+  openModal("game-stats-modal");
+}
+
+async function saveGameStats() {
+  const gameId = pendingGameStatsGameId;
+  if (!gameId) return;
+  const ratings = document.querySelectorAll(".stat-rating");
+  for (const el of ratings) {
+    const pid = el.dataset.pid;
+    const rating = el.value ? Number(el.value) : null;
+    const goals = Number(document.querySelector(`.stat-goals[data-pid="${pid}"]`).value) || 0;
+    const assists = Number(document.querySelector(`.stat-assists[data-pid="${pid}"]`).value) || 0;
+    const subIn = document.querySelector(`.stat-in[data-pid="${pid}"]`).value ? Number(document.querySelector(`.stat-in[data-pid="${pid}"]`).value) : null;
+    const subOut = document.querySelector(`.stat-out[data-pid="${pid}"]`).value ? Number(document.querySelector(`.stat-out[data-pid="${pid}"]`).value) : null;
+    if (rating || goals || assists) {
+      await window.wsch.addGameStat({ playerId: pid, gameId, rating, goals, assists, substitutionIn: subIn, substitutionOut: subOut });
+    }
+  }
+  closeModal("game-stats-modal");
+  pendingGameStatsGameId = null;
+  setStatus("Statistiken gespeichert", "success");
+}
+
+async function deleteSeasonGame(gameId, listId) {
+  if (!confirm("Spiel inkl. Statistiken löschen?")) return;
+  await window.wsch.deleteGame(gameId);
+  setStatus("Spiel gelöscht", "success");
+  if (listId === "season-games-list") renderSeasonGames();
+  else renderYouthSeasonGames();
+}
+
+// ============================================================================
+// SCOUTING
+// ============================================================================
+
+async function renderScouting() {
+  if (!state.activeClubId) return;
+  const tbody = document.getElementById("scouting-list");
+  try {
+    const stats = await window.wsch.getScoutingStats(state.activeClubId);
+    if (stats.length === 0) { tbody.innerHTML = '<tr><td colspan="7">Keine Daten.</td></tr>'; return; }
+    tbody.innerHTML = stats.map((s) => `
+      <tr>
+        <td>${s.firstName} ${s.lastName}</td>
+        <td>${s.mainPosition1 || "?"}</td>
+        <td>${s.games || 0}</td>
+        <td>${s.totalGoals || 0}</td>
+        <td>${s.totalAssists || 0}</td>
+        <td>${s.avgRating || "—"}</td>
+        <td>${formatCurrency(s.marketValue)}</td>
+      </tr>`).join("");
+  } catch (err) { tbody.innerHTML = `<tr><td colspan="7">Fehler: ${err.message}</td></tr>`; }
+}
+
+// ============================================================================
+// RETRO TRANSFER
+// ============================================================================
+
+let pendingRetroTransferClubId = null;
+
+function openRetroTransfer() {
+  pendingRetroTransferClubId = state.activeClubId;
+  openModal("retro-transfer-modal");
+}
+
+async function saveRetroTransfer() {
+  const playerName = document.getElementById("retro-player-name").value.trim();
+  const transferType = document.getElementById("retro-transfer-type").value;
+  const price = readMoneyInput("retro-transfer-price");
+  const transferDate = document.getElementById("retro-transfer-date").value;
+  if (!playerName || !price || !transferDate) { setStatus("Alle Felder ausfüllen", "error"); return; }
+  try {
+    await window.wsch.addRetroTransfer({ clubId: pendingRetroTransferClubId, transferType, price, transferDate, playerName });
+    closeModal("retro-transfer-modal");
+    document.getElementById("retro-player-name").value = "";
+    document.getElementById("retro-transfer-price").value = "";
+    document.getElementById("retro-transfer-date").value = "";
+    setStatus("Transfer nachgetragen", "success");
+    renderFinancialSummary();
+  } catch (err) { setStatus(`Fehler: ${err.message}`, "error"); }
 }
 
 // ============================================================================
