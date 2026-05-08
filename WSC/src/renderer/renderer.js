@@ -1475,9 +1475,10 @@ async function renderProjection(seasonIndex, containerId) {
     const seasonStart = getProjectionSeasonStart(seasonIndex);
 
     // Remove loaned-in players whose loan expires before this season starts
-    const expiredLoanInIds = new Set(
-      loans.filter((l) => l.loanType === "in" && l.endDate < seasonStart).map((l) => l.playerId)
-    );
+    // Collect them as "Abgänge" to show below
+    const expiredLoanPlayers = loans
+      .filter((l) => l.loanType === "in" && l.endDate < seasonStart);
+    const expiredLoanInIds = new Set(expiredLoanPlayers.map((l) => l.playerId));
     const firstTeamPlayersFiltered = firstTeamPlayers.filter((p) => !expiredLoanInIds.has(p.id));
     const youthTeamPlayersFiltered = youthTeamPlayers.filter((p) => !expiredLoanInIds.has(p.id));
 
@@ -1504,7 +1505,7 @@ async function renderProjection(seasonIndex, containerId) {
       if (l.loanType === "in" && l.endDate >= seasonStart) {
         renderLoanMap.set(l.playerId, { loanType: "in", endDate: l.endDate });
       }
-      if (l.loanType === "out" && l.endDate >= seasonStart && seasonIndex === 0) {
+      if (l.loanType === "out" && l.endDate < seasonStart && seasonIndex === 0) {
         // Returning from loan in the +1 projection
         renderLoanMap.set(l.playerId, { loanType: "return", endDate: l.endDate });
       }
@@ -1528,6 +1529,7 @@ async function renderProjection(seasonIndex, containerId) {
           ${buildFormationSelector(projFirstPrefix, firstKey)}
           ${buildFormationHTML(firstGroups, firstKey, "Erste Mannschaft", "", renderLoanMap)}
           ${newPromotedPlayers.length > 0 ? `<div class="promoted-list"><strong>Aufsteiger:</strong> ${newPromotedPlayers.map(p => `${p.firstName} ${p.lastName}`).join(", ")}</div>` : ""}
+          ${expiredLoanPlayers.length > 0 ? `<div class="promoted-list" style="background:#fde2e2;border-color:#c94141;"><strong>Abgänge (Leih-Ende):</strong> ${expiredLoanPlayers.map(l => `${l.firstName} ${l.lastName}`).join(", ")}</div>` : ""}
         </div>
         <div class="formation-col">
           <h4>Jugendmannschaft</h4>
