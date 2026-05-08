@@ -538,7 +538,6 @@ function toggleLoanFields() {
   // Hide purchase-only fields for loans
   document.getElementById("player-purchase-date").parentElement.style.display = checked ? "none" : "";
   document.getElementById("player-purchase-price").parentElement.style.display = checked ? "none" : "";
-  document.getElementById("player-was-unemployed").parentElement.style.display = checked ? "none" : "";
 }
 
 async function addPlayer() {
@@ -565,6 +564,7 @@ async function addPlayer() {
     const mainPosition2 = document.getElementById("player-main-pos-2").value || null;
     const sidePosition1 = document.getElementById("player-side-pos-1").value || null;
     const sidePosition2 = document.getElementById("player-side-pos-2").value || null;
+    const wasUnemployed = document.getElementById("player-was-unemployed").checked;
     if (!loanEndDate) {
       setStatus("Leih-Ende erforderlich", "error");
       return;
@@ -573,7 +573,7 @@ async function addPlayer() {
       await window.wsch.loanPlayerIn({
         clubId: state.activeClubId, firstName, lastName, birthDate,
         marketValue, mainPosition1, mainPosition2, sidePosition1, sidePosition2,
-        endDate: loanEndDate, wscPlayerId
+        wasUnemployed, endDate: loanEndDate, wscPlayerId
       });
       clearPlayerForm();
       await loadClubData();

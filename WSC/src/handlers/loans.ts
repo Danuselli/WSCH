@@ -37,6 +37,7 @@ export function registerLoanHandlers(): void {
       mainPosition2?: string | null;
       sidePosition1?: string | null;
       sidePosition2?: string | null;
+      wasUnemployed?: boolean;
       endDate: string;
       wscPlayerId?: number | null;
     }) => {
@@ -63,7 +64,7 @@ export function registerLoanHandlers(): void {
         playerId, payload.clubId,
         payload.firstName.trim(), payload.lastName.trim(),
         payload.birthDate, payload.marketValue,
-        today, 0, 0,
+        today, payload.wasUnemployed ? 1 : 0, 0,
         payload.mainPosition1,
         payload.mainPosition2?.trim() || null,
         payload.sidePosition1?.trim() || null,
