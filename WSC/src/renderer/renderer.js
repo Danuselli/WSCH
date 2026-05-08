@@ -1500,22 +1500,28 @@ async function renderProjection(seasonIndex, containerId) {
     const futureYouthTeam = youthTeamPlayersFiltered.filter(p => !promotedIds.has(p.id));
 
     // Build loan map for coloring. For returning loan-out players in +1: mark green.
+    // Also add returning players to future teams (they were excluded by loan filter)
     const renderLoanMap = new Map();
+    const returningPlayers = [];
     for (const l of loans) {
       if (l.loanType === "in" && l.endDate >= seasonStart) {
         renderLoanMap.set(l.playerId, { loanType: "in", endDate: l.endDate });
       }
       if (l.loanType === "out" && l.endDate < seasonStart && seasonIndex === 0) {
-        // Returning from loan in the +1 projection
         renderLoanMap.set(l.playerId, { loanType: "return", endDate: l.endDate });
+        // Find the full player object from state.players (includes age, positions)
+        const fullPlayer = state.players.find((p) => p.id === l.playerId);
+        if (fullPlayer) returningPlayers.push(fullPlayer);
       }
     }
 
+    // Add returning players to futureFirstTeam (or youth, depending on age)
+    // They reappear where they would naturally belong
     const proj = state.formationProjection[seasonIndex];
     const firstKey = proj.first;
     const youthKey = proj.youth;
 
-    const firstGroups = groupPlayersByPosition(futureFirstTeam, firstKey);
+    const firstGroups = groupPlayersByPosition([...futureFirstTeam, ...returningPlayers], firstKey);
     const youthGroups = groupPlayersByPosition(futureYouthTeam, youthKey);
 
     const projFirstPrefix = "proj-" + seasonIndex + "-first";
@@ -1529,6 +1535,7 @@ async function renderProjection(seasonIndex, containerId) {
           ${buildFormationSelector(projFirstPrefix, firstKey)}
           ${buildFormationHTML(firstGroups, firstKey, "Erste Mannschaft", "", renderLoanMap)}
           ${newPromotedPlayers.length > 0 ? `<div class="promoted-list"><strong>Aufsteiger:</strong> ${newPromotedPlayers.map(p => `${p.firstName} ${p.lastName}`).join(", ")}</div>` : ""}
+          ${returningPlayers.length > 0 ? `<div class="promoted-list" style="background:#d4f5d4;border-color:#2d7e3b;"><strong>Rückkehrer aus Leihe:</strong> ${returningPlayers.map(p => `${p.firstName} ${p.lastName}`).join(", ")}</div>` : ""}
           ${expiredLoanPlayers.length > 0 ? `<div class="promoted-list" style="background:#fde2e2;border-color:#c94141;"><strong>Abgänge (Leih-Ende):</strong> ${expiredLoanPlayers.map(l => `${l.firstName} ${l.lastName}`).join(", ")}</div>` : ""}
         </div>
         <div class="formation-col">
