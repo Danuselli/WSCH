@@ -527,12 +527,18 @@ function populatePositionSelects() {
       emptyOption +
       POSITIONS.map((pos) => `<option value="${pos}">${pos}</option>`).join("");
   });
+}
 
-  // Loan-in position select
-  const loanPosSelect = document.getElementById("loan-in-position");
-  if (loanPosSelect) {
-    loanPosSelect.innerHTML = POSITIONS.map((pos) => `<option value="${pos}">${pos}</option>`).join("");
-  }
+function toggleLoanFields() {
+  const checked = document.getElementById("player-is-loan").checked;
+  document.getElementById("loan-end-group").style.display = checked ? "" : "none";
+  // Show/hide purchase-only fields
+  document.getElementById("player-purchase-date").parentElement.style.display = checked ? "none" : "";
+  document.getElementById("player-purchase-price").parentElement.style.display = checked ? "none" : "";
+  document.getElementById("player-main-pos-2").parentElement.style.display = checked ? "none" : "";
+  document.getElementById("player-side-pos-1").parentElement.style.display = checked ? "none" : "";
+  document.getElementById("player-side-pos-2").parentElement.style.display = checked ? "none" : "";
+  document.getElementById("player-was-unemployed").parentElement.style.display = checked ? "none" : "";
 }
 
 async function addPlayer() {
@@ -544,18 +550,47 @@ async function addPlayer() {
   const firstName = document.getElementById("player-first-name").value.trim();
   const lastName = document.getElementById("player-last-name").value.trim();
   const birthDate = document.getElementById("player-birth-date").value;
-  const purchaseDate = document.getElementById("player-purchase-date").value;
   const marketValue = readMoneyInput("player-market-value");
-  const purchasePrice = readMoneyInput("player-purchase-price");
   const mainPosition1 = document.getElementById("player-main-pos-1").value;
+  const wscPlayerId = Number(document.getElementById("player-wsc-id").value) || null;
+  const isLoan = document.getElementById("player-is-loan").checked;
+
+  if (!firstName || !lastName || !birthDate || !mainPosition1) {
+    setStatus("Alle erforderlichen Felder müssen ausgefüllt werden", "error");
+    return;
+  }
+
+  if (isLoan) {
+    // Create loan-in player
+    const loanEndDate = document.getElementById("player-loan-end-date").value;
+    if (!loanEndDate) {
+      setStatus("Leih-Ende erforderlich", "error");
+      return;
+    }
+    try {
+      await window.wsch.loanPlayerIn({
+        clubId: state.activeClubId, firstName, lastName, birthDate,
+        marketValue, mainPosition1, endDate: loanEndDate, wscPlayerId
+      });
+      clearPlayerForm();
+      await loadClubData();
+      renderPlayersList();
+      setStatus(`Leihspieler "${firstName} ${lastName}" hinzugefügt`, "success");
+    } catch (err) {
+      setStatus(`Fehler: ${err.message}`, "error");
+    }
+    return;
+  }
+
+  const purchaseDate = document.getElementById("player-purchase-date").value;
+  const purchasePrice = readMoneyInput("player-purchase-price");
   const mainPosition2 = document.getElementById("player-main-pos-2").value || undefined;
   const sidePosition1 = document.getElementById("player-side-pos-1").value || undefined;
   const sidePosition2 = document.getElementById("player-side-pos-2").value || undefined;
   const wasUnemployed = document.getElementById("player-was-unemployed").checked;
-  const wscPlayerId = Number(document.getElementById("player-wsc-id").value) || null;
 
-  if (!firstName || !lastName || !birthDate || !purchaseDate || !mainPosition1) {
-    setStatus("Alle erforderlichen Felder müssen ausgefüllt werden", "error");
+  if (!purchaseDate) {
+    setStatus("Kaufdatum erforderlich", "error");
     return;
   }
 
@@ -648,7 +683,10 @@ function clearPlayerForm() {
   document.getElementById("player-side-pos-1").value = "";
   document.getElementById("player-side-pos-2").value = "";
   document.getElementById("player-was-unemployed").checked = false;
+  document.getElementById("player-is-loan").checked = false;
+  document.getElementById("player-loan-end-date").value = "";
   document.getElementById("player-wsc-id").value = "";
+  toggleLoanFields();
 }
 
 async function deletePlayer(playerId) {
@@ -900,10 +938,10 @@ async function renderPlayersList() {
     const loanMap = new Map();
     loans.forEach((l) => loanMap.set(l.playerId, l));
 
-    // Update loan-in counter
+    // Update loan-in counter in checkbox label
     const loansInCount = loans.filter((l) => l.loanType === "in").length;
-    const title = document.getElementById("loan-in-title");
-    if (title) title.textContent = `Leihspieler (${loansInCount}/5)`;
+    const counter = document.getElementById("loan-counter");
+    if (counter) counter.textContent = `(${loansInCount}/5)`;
 
     tbody.innerHTML = allPlayers
       .filter((p) => !p.deletedAt)
@@ -1355,8 +1393,6 @@ document.addEventListener("DOMContentLoaded", () => {
   setTimeout(() => {
     const calcBtn = document.getElementById("calc-projection-btn");
     if (calcBtn) calcBtn.addEventListener("click", calculateAccountProjection);
-    const loanInBtn = document.getElementById("loan-in-btn");
-    if (loanInBtn) loanInBtn.addEventListener("click", loanPlayerIn);
   }, 100);
 });
 
@@ -1559,50 +1595,6 @@ function calculateAccountProjection() {
 // ============================================================================
 // LOANS
 // ============================================================================
-
-async function loanPlayerIn() {
-  if (!state.activeClubId) return;
-
-  const firstName = document.getElementById("loan-in-first-name").value.trim();
-  const lastName = document.getElementById("loan-in-last-name").value.trim();
-  const birthDate = document.getElementById("loan-in-birth-date").value;
-  const marketValue = readMoneyInput("loan-in-market-value");
-  const mainPosition1 = document.getElementById("loan-in-position").value;
-  const wscPlayerId = Number(document.getElementById("loan-in-wsc-id").value) || null;
-  const endDate = document.getElementById("loan-in-end-date").value;
-
-  if (!firstName || !lastName || !birthDate || !mainPosition1 || !endDate) {
-    setStatus("Alle Pflichtfelder ausfüllen", "error");
-    return;
-  }
-
-  try {
-    await window.wsch.loanPlayerIn({
-      clubId: state.activeClubId,
-      firstName,
-      lastName,
-      birthDate,
-      marketValue,
-      mainPosition1,
-      endDate,
-      wscPlayerId,
-    });
-
-    // Clear form
-    document.getElementById("loan-in-first-name").value = "";
-    document.getElementById("loan-in-last-name").value = "";
-    document.getElementById("loan-in-birth-date").value = "";
-    document.getElementById("loan-in-market-value").value = "";
-    document.getElementById("loan-in-wsc-id").value = "";
-    document.getElementById("loan-in-end-date").value = "";
-
-    await loadClubData();
-    renderPlayersList();
-    setStatus(`Leihspieler "${firstName} ${lastName}" hinzugefügt`, "success");
-  } catch (err) {
-    setStatus(`Fehler: ${err.message}`, "error");
-  }
-}
 
 function showLoanOutDate(playerId) {
   const player = state.players.find((p) => p.id === playerId);
