@@ -105,7 +105,7 @@ export function registerAnalyticsHandlers(): void {
         .prepare(
           `SELECT id, firstName, lastName, birthDate, marketValue, assignedTeam
           FROM players WHERE clubId = ? AND deletedAt IS NULL AND marketValue < 5000000
-          AND assignedTeam != 'first'
+          AND (assignedTeam IS NULL OR assignedTeam != 'first')
           AND id NOT IN (SELECT playerId FROM loans WHERE loanType = 'in' AND endDate >= date('now'))`
         )
         .all(clubId) as any[];
