@@ -18,11 +18,13 @@ export function registerGameHandlers(): void {
         gameDate: string;
         gameType: string;
         opponentName?: string;
+        competition?: string;
       }
     ) => {
       const gameDate = payload.gameDate.trim();
       const gameType = payload.gameType.trim();
       const opponentName = (payload.opponentName || "").trim();
+      const competition = (payload.competition || "").trim();
 
       if (!gameDate || !gameType) {
         throw new Error("Game date and type are required.");
@@ -36,10 +38,10 @@ export function registerGameHandlers(): void {
       const createdAt = new Date().toISOString();
 
       const stmt = db.prepare(
-        `INSERT INTO games (id, clubId, seasonId, gameDate, gameType, opponentName, createdAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO games (id, clubId, seasonId, gameDate, gameType, competition, opponentName, createdAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       );
-      stmt.run(id, payload.clubId, payload.seasonId, gameDate, gameType, opponentName || null, createdAt);
+      stmt.run(id, payload.clubId, payload.seasonId, gameDate, gameType, competition || null, opponentName || null, createdAt);
 
       return {
         id,
@@ -160,7 +162,7 @@ export function registerGameHandlers(): void {
   // Get all games for a club (across seasons)
   ipcMain.handle("games:get-by-club", (_event, clubId: string) => {
     const rows = db.prepare(
-      `SELECT g.id, g.clubId, g.seasonId, g.gameDate, g.gameType, g.opponentTeamId, g.opponentName,
+      `SELECT g.id, g.clubId, g.seasonId, g.gameDate, g.gameType, g.competition, g.opponentTeamId, g.opponentName,
         s.name as seasonName, g.createdAt
       FROM games g LEFT JOIN seasons s ON g.seasonId = s.id
       WHERE g.clubId = ? ORDER BY g.gameDate DESC`

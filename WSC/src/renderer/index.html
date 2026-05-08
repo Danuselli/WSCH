@@ -160,12 +160,13 @@
             <div class="form-grid" style="grid-template-columns: 1fr 1fr 1fr 1fr;">
               <div class="form-group"><label>Datum:</label><input type="date" id="season-game-date" /></div>
               <div class="form-group"><label>Typ:</label><select id="season-game-type"><option value="home">Heim</option><option value="away">Auswärts</option></select></div>
+              <div class="form-group"><label>Bewerb:</label><select id="season-game-competition"><option value="Meisterschaft">Meisterschaft</option><option value="Cup">Cup</option><option value="Ligacup">Ligacup</option><option value="Champions League">Champions League</option><option value="Europa League">Europa League</option><option value="European Conference League">European Conference League</option></select></div>
               <div class="form-group"><label>Gegner:</label><input type="text" id="season-game-opponent" placeholder="Gegner" /></div>
             </div>
             <button class="btn-primary" id="season-add-game-btn">Spiel hinzufügen</button>
             <button class="btn-secondary" id="season-upload-btn" style="margin-left:8px;">📤 Spielplan importieren (Dummy)</button>
           </div>
-          <div class="players-list"><h3>Spiele</h3><table class="players-table"><thead><tr><th>Datum</th><th>Typ</th><th>Gegner</th><th>Stats</th><th>Aktion</th></tr></thead><tbody id="season-games-list"></tbody></table></div>
+          <div class="players-list"><h3>Spiele</h3><table class="players-table"><thead><tr><th>Datum</th><th>Bewerb</th><th>Typ</th><th>Gegner</th><th>Stats</th><th>Aktion</th></tr></thead><tbody id="season-games-list"></tbody></table></div>
         </section>
 
         <!-- YOUTH TEAM TAB -->
@@ -182,11 +183,12 @@
             <div class="form-grid" style="grid-template-columns: 1fr 1fr 1fr 1fr;">
               <div class="form-group"><label>Datum:</label><input type="date" id="youth-game-date" /></div>
               <div class="form-group"><label>Typ:</label><select id="youth-game-type"><option value="home">Heim</option><option value="away">Auswärts</option></select></div>
+              <div class="form-group"><label>Bewerb:</label><select id="youth-game-competition"><option value="Jugendliga">Jugendliga</option><option value="Jugendcup">Jugendcup</option></select></div>
               <div class="form-group"><label>Gegner:</label><input type="text" id="youth-game-opponent" placeholder="Gegner" /></div>
             </div>
             <button class="btn-primary" id="youth-add-game-btn">Spiel hinzufügen</button>
           </div>
-          <div class="players-list"><h3>Jugendspiele</h3><table class="players-table"><thead><tr><th>Datum</th><th>Typ</th><th>Gegner</th><th>Stats</th><th>Aktion</th></tr></thead><tbody id="youth-games-list"></tbody></table></div>
+          <div class="players-list"><h3>Jugendspiele</h3><table class="players-table"><thead><tr><th>Datum</th><th>Bewerb</th><th>Typ</th><th>Gegner</th><th>Stats</th><th>Aktion</th></tr></thead><tbody id="youth-games-list"></tbody></table></div>
         </section>
 
         <!-- PROMOTION TAB -->

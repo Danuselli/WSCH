@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS games (
   seasonId TEXT NOT NULL,
   gameDate TEXT NOT NULL,
   gameType TEXT NOT NULL,
+  competition TEXT DEFAULT NULL,
   opponentTeamId TEXT,
   opponentName TEXT,
   createdAt TEXT NOT NULL,

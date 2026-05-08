@@ -1402,8 +1402,8 @@ async function initApp() {
     document.getElementById("loan-out-cancel-btn").addEventListener("click", cancelLoanOut);
 
     // Season games
-    document.getElementById("season-add-game-btn").addEventListener("click", () => addSeasonGame(state.activeClubId, "season-game-date", "season-game-type", "season-game-opponent", "season-games-list"));
-    document.getElementById("youth-add-game-btn").addEventListener("click", () => addSeasonGame(state.activeClubId, "youth-game-date", "youth-game-type", "youth-game-opponent", "youth-games-list"));
+    document.getElementById("season-add-game-btn").addEventListener("click", () => addSeasonGame(state.activeClubId, "season-game-date", "season-game-type", "season-game-competition", "season-game-opponent", "season-games-list"));
+    document.getElementById("youth-add-game-btn").addEventListener("click", () => addSeasonGame(state.activeClubId, "youth-game-date", "youth-game-type", "youth-game-competition", "youth-game-opponent", "youth-games-list"));
     document.getElementById("season-upload-btn").addEventListener("click", () => setStatus("Spielplan-Upload (Parser folgt)", "ok"));
 
     // Game stats modal
@@ -1712,15 +1712,15 @@ function calculateAccountProjection() {
 
 async function renderSeasonGames() {
   if (!state.activeClubId) return;
-  await renderGamesForTarget("season-games-list", "season-game-date", "season-game-type", "season-game-opponent", state.activeClubId);
+  await renderGamesForTarget("season-games-list", "season-game-date", "season-game-type", "season-game-competition", "season-game-opponent", state.activeClubId);
 }
 
 async function renderYouthSeasonGames() {
   if (!state.activeClubId) return;
-  await renderGamesForTarget("youth-games-list", "youth-game-date", "youth-game-type", "youth-game-opponent", state.activeClubId);
+  await renderGamesForTarget("youth-games-list", "youth-game-date", "youth-game-type", "youth-game-competition", "youth-game-opponent", state.activeClubId);
 }
 
-async function renderGamesForTarget(listId, dateId, typeId, oppId, clubId) {
+async function renderGamesForTarget(listId, dateId, typeId, compId, oppId, clubId) {
   const tbody = document.getElementById(listId);
   try {
     const games = await window.wsch.getGamesByClub(clubId);
@@ -1731,6 +1731,7 @@ async function renderGamesForTarget(listId, dateId, typeId, oppId, clubId) {
     tbody.innerHTML = games.map((g) => `
       <tr>
         <td>${formatDate(g.gameDate)}</td>
+        <td>${g.competition || "—"}</td>
         <td>${g.gameType === "home" ? "🏠 Heim" : "✈ Auswärts"}</td>
         <td>${g.opponentName || "—"}</td>
         <td><button class="btn-small" onclick="openGameStats('${g.id}')">Stats</button></td>
@@ -1741,17 +1742,18 @@ async function renderGamesForTarget(listId, dateId, typeId, oppId, clubId) {
   }
 }
 
-async function addSeasonGame(clubId, dateId, typeId, oppId, listId) {
+async function addSeasonGame(clubId, dateId, typeId, compId, oppId, listId) {
   const date = document.getElementById(dateId).value;
   const type = document.getElementById(typeId).value;
+  const competition = document.getElementById(compId).value;
   const opp = document.getElementById(oppId).value.trim();
   if (!date) { setStatus("Datum erforderlich", "error"); return; }
   try {
     const season = await window.wsch.getOrCreateSeason(clubId);
-    await window.wsch.createGame({ clubId, gameDate: date, gameType: type, seasonId: season.id, opponentName: opp });
+    await window.wsch.createGame({ clubId, gameDate: date, gameType: type, seasonId: season.id, opponentName: opp, competition });
     document.getElementById(dateId).value = "";
     document.getElementById(oppId).value = "";
-    await renderGamesForTarget(listId, dateId, typeId, oppId, clubId);
+    await renderGamesForTarget(listId, dateId, typeId, compId, oppId, clubId);
     setStatus("Spiel hinzugefügt", "success");
   } catch (err) { setStatus(`Fehler: ${err.message}`, "error"); }
 }
