@@ -1,5 +1,11 @@
 # WSC Helper Tool — Offene Todos
 
+## Erledigt (Session 2026-05-08)
+- [x] Leih-System: Spieler ausleihen (max 5), nur Erste Mannschaft, Auto-Expiry +1 Saison
+- [x] Leih-System: Spieler verleihen (max 8), Auto-Rückkehr +1 Saison, Rückberufung
+- [x] Loans-Tab mit Listen, Formularen, Beenden/Zurückberufen-Buttons
+- [x] Query-Filter: Geliehene nur in Erste Mannschaft, Verliehene ausgeblendet
+
 ## Erledigt (Session 2026-05-07)
 - [x] Verein-Autovervollständigung aus Teams-DB (statt Hardcoded-Liste)
 - [x] DB-Pfad-Fix: import-teams.mjs schreibt jetzt nach `wsch` (nicht `wsc`)

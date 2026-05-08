@@ -38,6 +38,7 @@ Importiert 358 Vereine aus 10 Ländern in die `teams`-Tabelle.
 - **Verein aufgeben**: Mandant auflösen – Spieler, Spiele & Stats bleiben in DB
 - **Formationen persistent**: Spielsysteme werden gespeichert und beim Neustart geladen
 - **1.000er-Trennzeichen**: Alle Geldwerte mit Punkten formatiert (Eingabe & Ausgabe)
+- **Leih-System**: Spieler ausleihen (max 5, nur Erste), verleihen (max 8), Auto-Expiry/Rückkehr
 
 ## Voraussetzungen
 
