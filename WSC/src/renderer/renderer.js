@@ -237,7 +237,7 @@ function buildFormationHTML(groups, formationKey, teamLabel, teamType, loanMap) 
           const shadeClass = entry.matchType === "secondary" ? "fp-secondary" : entry.matchType === "side" ? "fp-side" : "";
           // Loan coloring
           const loan = loanMap ? loanMap.get(p.id) : null;
-          const loanClass = loan ? (loan.loanType === "in" ? "fp-loan-in" : loan.loanType === "return" ? "fp-loan-return" : "fp-loan-out") : "";
+          const loanClass = loan ? (loan.loanType === "in" ? "fp-loan-in" : loan.loanType === "return" ? "fp-loan-return" : loan.loanType === "promoted" ? "fp-promoted" : "fp-loan-out") : "";
 
           let actionBtn = "";
           if (teamType === "youth") {
@@ -1537,6 +1537,11 @@ async function renderProjection(seasonIndex, containerId) {
       } else {
         returningYouthTeam.push(p);
       }
+    }
+
+    // Mark promoted youth players in green
+    for (const p of promotedPlayers) {
+      renderLoanMap.set(p.id, { loanType: "promoted" });
     }
 
     const firstGroups = groupPlayersByPosition([...futureFirstTeam, ...returningFirstTeam], firstKey);
