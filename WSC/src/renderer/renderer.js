@@ -1521,8 +1521,19 @@ async function renderProjection(seasonIndex, containerId) {
     const firstKey = proj.first;
     const youthKey = proj.youth;
 
-    const firstGroups = groupPlayersByPosition([...futureFirstTeam, ...returningPlayers], firstKey);
-    const youthGroups = groupPlayersByPosition(futureYouthTeam, youthKey);
+    // Add returning players to the right team based on age/market criteria
+    const returningFirstTeam = [];
+    const returningYouthTeam = [];
+    for (const p of returningPlayers) {
+      if (p.age >= 22 || p.marketValue >= 5000000) {
+        returningFirstTeam.push(p);
+      } else {
+        returningYouthTeam.push(p);
+      }
+    }
+
+    const firstGroups = groupPlayersByPosition([...futureFirstTeam, ...returningFirstTeam], firstKey);
+    const youthGroups = groupPlayersByPosition([...futureYouthTeam, ...returningYouthTeam], youthKey);
 
     const projFirstPrefix = "proj-" + seasonIndex + "-first";
     const projYouthPrefix = "proj-" + seasonIndex + "-youth";
