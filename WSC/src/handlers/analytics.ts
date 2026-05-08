@@ -118,6 +118,9 @@ export function registerAnalyticsHandlers(): void {
         return calculateAge(p.birthDate, seasonStart) < 22;
       });
 
+      console.log("[promotion-projection] Youth pool:", players.length,
+        players.map((p: any) => `${p.firstName} ${p.lastName} (${p.birthDate})`).join(", "));
+
       const seasonStarts = getNextSeasonStarts(4);
 
       const allPromoted = new Set<string>();

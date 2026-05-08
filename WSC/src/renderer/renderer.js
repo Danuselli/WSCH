@@ -1465,6 +1465,8 @@ async function renderProjection(seasonIndex, containerId) {
       return;
     }
     const projection = projections[seasonIndex];
+    console.log(`[renderProjection S${seasonIndex}] projection:`, projection.season, projection.promotions.length, projection.newCount,
+      projection.promotions.map(p => `${p.firstName} ${p.lastName}`).join(", "));
 
     const firstTeamPlayers = await window.wsch.getFirstTeam(state.activeClubId);
     const youthTeamPlayers = await window.wsch.getYouthTeam(state.activeClubId);
