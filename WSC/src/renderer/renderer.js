@@ -1562,8 +1562,8 @@ async function renderLoans() {
         .join("");
     }
 
-    // Loan-out candidates: all players not already loaned out
-    const allPlayers = state.players.filter((p) => !loansOut.some((l) => l.playerId === p.id));
+    // Loan-out candidates: players not loaned out and market value ≤ 20M
+    const allPlayers = state.players.filter((p) => !loansOut.some((l) => l.playerId === p.id) && p.marketValue <= 20000000);
     const outTbody = document.getElementById("loans-out-list");
     if (allPlayers.length === 0) {
       outTbody.innerHTML = '<tr><td colspan="4">Keine Spieler zum Verleihen verfügbar.</td></tr>';

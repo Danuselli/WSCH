@@ -85,12 +85,15 @@ export function registerLoanHandlers(): void {
         throw new Error("Maximal 8 verliehene Spieler erlaubt.");
       }
 
-      // Check player exists and belongs to club
+      // Check player exists, belongs to club, and market value ≤ 20M
       const player = db
-        .prepare("SELECT id FROM players WHERE id = ? AND clubId = ? AND deletedAt IS NULL")
+        .prepare("SELECT id, firstName, lastName, marketValue FROM players WHERE id = ? AND clubId = ? AND deletedAt IS NULL")
         .get(payload.playerId, payload.clubId) as any;
       if (!player) {
         throw new Error("Spieler nicht gefunden.");
+      }
+      if (player.marketValue > 20000000) {
+        throw new Error(`${player.firstName} ${player.lastName} ist zu wertvoll zum Verleihen (max. 20 Mio. €).`);
       }
 
       // Check not already loaned
