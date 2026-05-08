@@ -6,17 +6,25 @@ function createId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 }
 
-function calculateAge(birthDate: string): number {
-  const today = new Date();
+function calculateAge(birthDate: string, referenceDate?: Date): number {
+  const ref = referenceDate || new Date();
   const birth = new Date(birthDate);
-  let age = today.getFullYear() - birth.getFullYear();
-  const monthDiff = today.getMonth() - birth.getMonth();
+  let age = ref.getFullYear() - birth.getFullYear();
+  const monthDiff = ref.getMonth() - birth.getMonth();
 
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+  if (monthDiff < 0 || (monthDiff === 0 && ref.getDate() < birth.getDate())) {
     age--;
   }
 
   return age;
+}
+
+function getCurrentSeasonStart(): Date {
+  const now = new Date();
+  const month = now.getMonth(); // 0=Jan
+  // Season halves: 1.1. (first half) and 1.7. (second half)
+  if (month < 6) return new Date(now.getFullYear(), 0, 1); // January 1
+  return new Date(now.getFullYear(), 6, 1); // July 1
 }
 
 export function registerPlayerHandlers(): void {
@@ -308,14 +316,15 @@ export function registerPlayerHandlers(): void {
         .all() as any[]).map((r: any) => r.playerId)
     );
 
+    const seasonStart = getCurrentSeasonStart();
+
     return rows
       .filter((p: any) => {
         if (loanInIds.has(p.id)) return true; // loaned-in always first team
         if (p.assignedTeam === 'first') return true;
         if (p.assignedTeam === 'youth') return false;
-        // NULL assignedTeam: auto-classify
-        const age = calculateAge(p.birthDate);
-        return age >= 22 || p.marketValue >= 5000000;
+        // NULL assignedTeam: auto-classify by age at season start
+        return calculateAge(p.birthDate, seasonStart) >= 22 || p.marketValue >= 5000000;
       })
       .map((p: any) => ({
         ...p,
@@ -325,6 +334,7 @@ export function registerPlayerHandlers(): void {
   });
 
   ipcMain.handle("players:get-youth", (_event, clubId: string) => {
+    const seasonStart = getCurrentSeasonStart();
     const rows = db
       .prepare(
         `SELECT id, clubId, firstName, lastName, birthDate, marketValue, assignedTeam,
@@ -340,9 +350,8 @@ export function registerPlayerHandlers(): void {
       .filter((p: any) => {
         if (p.assignedTeam === 'youth') return true;
         if (p.assignedTeam === 'first') return false;
-        // NULL assignedTeam: auto-classify
-        const age = calculateAge(p.birthDate);
-        return age < 22 && p.marketValue < 5000000;
+        // NULL assignedTeam: auto-classify by age at season start
+        return calculateAge(p.birthDate, seasonStart) < 22 && p.marketValue < 5000000;
       })
       .map((p: any) => ({
         ...p,
