@@ -305,7 +305,7 @@ export function registerPlayerHandlers(): void {
     // Get loaned-in player IDs for forced-first-team treatment
     const loanInIds = new Set(
       (db.prepare("SELECT playerId FROM loans WHERE loanType = 'in' AND endDate >= date('now')")
-        .all(clubId) as any[]).map((r: any) => r.playerId)
+        .all() as any[]).map((r: any) => r.playerId)
     );
 
     return rows
