@@ -58,8 +58,8 @@ export function registerLoanHandlers(): void {
       db.prepare(
         `INSERT INTO players (id, clubId, firstName, lastName, birthDate, marketValue,
         purchaseDate, wasUnemployed, purchasePrice, mainPosition1, mainPosition2,
-        sidePosition1, sidePosition2, wscPlayerId, createdAt, deletedAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        sidePosition1, sidePosition2, wscPlayerId, assignedTeam, createdAt, deletedAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         playerId, payload.clubId,
         payload.firstName.trim(), payload.lastName.trim(),
@@ -70,6 +70,7 @@ export function registerLoanHandlers(): void {
         payload.sidePosition1?.trim() || null,
         payload.sidePosition2?.trim() || null,
         payload.wscPlayerId || null,
+        null,
         createdAt, null
       );
 

@@ -79,8 +79,8 @@ export function registerPlayerHandlers(): void {
       const stmt = db.prepare(
         `INSERT INTO players
         (id, clubId, firstName, lastName, birthDate, marketValue, purchaseDate, wasUnemployed, purchasePrice,
-         mainPosition1, mainPosition2, sidePosition1, sidePosition2, wscPlayerId, createdAt, deletedAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         mainPosition1, mainPosition2, sidePosition1, sidePosition2, wscPlayerId, assignedTeam, createdAt, deletedAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       stmt.run(
         id,
@@ -97,6 +97,7 @@ export function registerPlayerHandlers(): void {
         sidePosition1,
         sidePosition2,
         wscPlayerId,
+        null,
         createdAt,
         null
       );
