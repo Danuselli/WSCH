@@ -23,6 +23,13 @@ function calculateMonthsAtClub(purchaseDate: string): number {
   return Math.max(0, months);
 }
 
+function getCurrentSeasonStart(): Date {
+  const now = new Date();
+  const month = now.getMonth();
+  if (month < 6) return new Date(now.getFullYear(), 0, 1);
+  return new Date(now.getFullYear(), 6, 1);
+}
+
 /**
  * Returns the start dates and names for the next `count` seasons.
  * Season boundaries are fixed: 1.1. (first half) and 1.7. (second half).
@@ -103,11 +110,12 @@ export function registerAnalyticsHandlers(): void {
         )
         .all(clubId) as any[];
 
-      // Filter to youth only using JS age calculation
+      // Filter to youth only using JS age at season start (same as get-youth)
+      const seasonStart = getCurrentSeasonStart();
       const players = allPlayers.filter((p: any) => {
         if (p.assignedTeam === 'youth') return true;
-        // NULL: auto-classify as youth if age < 22
-        return calculateAge(p.birthDate) < 22;
+        // NULL: auto-classify as youth if age at season start < 22
+        return calculateAge(p.birthDate, seasonStart) < 22;
       });
 
       const seasonStarts = getNextSeasonStarts(4);
