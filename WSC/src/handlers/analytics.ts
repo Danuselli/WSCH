@@ -164,6 +164,10 @@ export function registerAnalyticsHandlers(): void {
       )
       .all(clubId);
 
+    const club = db
+      .prepare("SELECT accountBalance, takeoverDate FROM clubs WHERE id = ?")
+      .get(clubId) as any;
+
     const players = db
       .prepare(`SELECT id, firstName, lastName, wscPlayerId FROM players`)
       .all();
@@ -172,9 +176,17 @@ export function registerAnalyticsHandlers(): void {
       (players as any[]).map((p) => [p.id, { name: `${p.firstName} ${p.lastName}`, wscId: p.wscPlayerId }])
     );
 
+    // Filter out purchases before takeover date
+    const filtered = (transfers as any[]).filter((t) => {
+      if (club?.takeoverDate && t.transferType === "purchase" && t.transferDate < club.takeoverDate) {
+        return false;
+      }
+      return true;
+    });
+
     let balance = 0;
 
-    return (transfers as any[]).map((t) => {
+    return filtered.map((t) => {
       const amount = t.transferType === "sale" ? t.price : -t.price;
       balance += amount;
 

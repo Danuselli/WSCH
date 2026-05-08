@@ -430,6 +430,7 @@ async function loadClubData() {
     if (club) {
       document.getElementById("club-name-input").value = club.name;
       document.getElementById("account-balance-input").value = formatInputNumber(club.accountBalance);
+      document.getElementById("takeover-date-input").value = club.takeoverDate || "";
     }
 
     // Load persisted formations
@@ -499,6 +500,12 @@ async function saveSettings() {
         await window.wsch.updateClubBalance({ clubId: state.activeClubId, amount: diff });
         currentClub.accountBalance = balance;
       }
+    }
+
+    // Save takeover date
+    const takeoverDate = document.getElementById("takeover-date-input").value;
+    if (takeoverDate !== (currentClub?.takeoverDate || "")) {
+      await window.wsch.updateTakeoverDate({ clubId: state.activeClubId, takeoverDate });
     }
 
     // Reload data

@@ -39,6 +39,7 @@ wsch.createClub = (payload) => apiCall("clubs:create", payload);
 wsch.getClubById = (clubId) => apiCall("clubs:get-by-id", clubId);
 wsch.updateClubBalance = (payload) => apiCall("clubs:update-balance", payload);
 wsch.updateClubName = (payload) => apiCall("clubs:update-name", payload);
+wsch.updateTakeoverDate = (payload) => apiCall("clubs:update-takeover-date", payload);
 wsch.deleteClub = (clubId) => apiCall("clubs:delete", clubId);
 
 // Players

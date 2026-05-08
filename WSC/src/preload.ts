@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld("wsch", {
   getClubById: (clubId: string) => ipcRenderer.invoke("clubs:get-by-id", clubId),
   updateClubBalance: (payload: { amount: number; clubId: string }) => ipcRenderer.invoke("clubs:update-balance", payload),
   updateClubName: (payload: { name: string; clubId: string }) => ipcRenderer.invoke("clubs:update-name", payload),
+  updateTakeoverDate: (payload: { clubId: string; takeoverDate: string }) => ipcRenderer.invoke("clubs:update-takeover-date", payload),
   deleteClub: (clubId: string) => ipcRenderer.invoke("clubs:delete", clubId),
 
   // Players

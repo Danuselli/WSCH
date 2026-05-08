@@ -69,11 +69,22 @@ export function registerClubHandlers(): void {
   ipcMain.handle("clubs:get-by-id", (_event, clubId: string) => {
     const row = db
       .prepare(
-        "SELECT id, name, accountBalance, createdAt FROM clubs WHERE id = ?"
+        "SELECT id, name, country, accountBalance, takeoverDate, createdAt FROM clubs WHERE id = ?"
       )
       .get(clubId);
     return row || null;
   });
+
+  ipcMain.handle(
+    "clubs:update-takeover-date",
+    (_event, payload: { clubId: string; takeoverDate: string }) => {
+      db.prepare("UPDATE clubs SET takeoverDate = ? WHERE id = ?").run(
+        payload.takeoverDate || null,
+        payload.clubId
+      );
+      return { ok: true };
+    }
+  );
 
   ipcMain.handle(
     "clubs:update-name",
