@@ -93,17 +93,22 @@ export function registerAnalyticsHandlers(): void {
   ipcMain.handle(
     "analytics:promotion-projection",
     (_event, clubId: string) => {
-      // Only youth-team players are eligible for promotion projection (exclude loaned-in)
-      const players = db
+      // Only youth-team players (exclude loaned-in, classify in JS)
+      const allPlayers = db
         .prepare(
           `SELECT id, firstName, lastName, birthDate, marketValue, assignedTeam
-          FROM players WHERE clubId = ? AND deletedAt IS NULL AND marketValue < 5000000 AND
-          (assignedTeam = 'youth' OR (assignedTeam IS NULL AND
-            (strftime('%Y', 'now') - strftime('%Y', birthDate) -
-              CASE WHEN strftime('%m-%d', 'now') < strftime('%m-%d', birthDate) THEN 1 ELSE 0 END) < 22))
+          FROM players WHERE clubId = ? AND deletedAt IS NULL AND marketValue < 5000000
+          AND assignedTeam != 'first'
           AND id NOT IN (SELECT playerId FROM loans WHERE loanType = 'in' AND endDate >= date('now'))`
         )
-        .all(clubId);
+        .all(clubId) as any[];
+
+      // Filter to youth only using JS age calculation
+      const players = allPlayers.filter((p: any) => {
+        if (p.assignedTeam === 'youth') return true;
+        // NULL: auto-classify as youth if age < 22
+        return calculateAge(p.birthDate) < 22;
+      });
 
       const seasonStarts = getNextSeasonStarts(4);
 

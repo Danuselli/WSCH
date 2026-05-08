@@ -291,36 +291,37 @@ export function registerPlayerHandlers(): void {
   });
 
   ipcMain.handle("players:get-first-team", (_event, clubId: string) => {
+    // Load all active players, classify in JS – avoids SQL date math quirks
     const rows = db
       .prepare(
         `SELECT id, clubId, firstName, lastName, birthDate, marketValue, assignedTeam,
           purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
           sidePosition1, sidePosition2, createdAt, deletedAt
-          FROM players WHERE clubId = ? AND deletedAt IS NULL AND
-          (assignedTeam = 'first' OR (assignedTeam IS NULL AND
-            ((strftime('%Y', 'now') - strftime('%Y', birthDate) -
-              CASE WHEN strftime('%m-%d', 'now') < strftime('%m-%d', birthDate) THEN 1 ELSE 0 END) >= 22
-             OR marketValue >= 5000000)))
-          AND id NOT IN (SELECT playerId FROM loans WHERE loanType = 'out' AND endDate >= date('now'))
-          UNION
-          SELECT p.id, p.clubId, p.firstName, p.lastName, p.birthDate, p.marketValue, p.assignedTeam,
-          p.purchaseDate, p.wasUnemployed, p.purchasePrice, p.sellPrice, p.mainPosition1, p.mainPosition2,
-          p.sidePosition1, p.sidePosition2, p.createdAt, p.deletedAt
-          FROM players p JOIN loans l ON p.id = l.playerId
-          WHERE p.clubId = ? AND l.loanType = 'in' AND l.endDate >= date('now')`
+          FROM players WHERE clubId = ? AND deletedAt IS NULL
+          AND id NOT IN (SELECT playerId FROM loans WHERE loanType = 'out' AND endDate >= date('now'))`
       )
-      .all(clubId, clubId);
+      .all(clubId) as any[];
 
-    return (rows as any[]).map((p) => ({
-      ...p,
-      age: calculateAge(p.birthDate),
-      positions: calculateVirtualPositions(
-        p.mainPosition1,
-        p.mainPosition2,
-        p.sidePosition1,
-        p.sidePosition2
-      ),
-    }));
+    // Get loaned-in player IDs for forced-first-team treatment
+    const loanInIds = new Set(
+      (db.prepare("SELECT playerId FROM loans WHERE loanType = 'in' AND endDate >= date('now')")
+        .all(clubId) as any[]).map((r: any) => r.playerId)
+    );
+
+    return rows
+      .filter((p: any) => {
+        if (loanInIds.has(p.id)) return true; // loaned-in always first team
+        if (p.assignedTeam === 'first') return true;
+        if (p.assignedTeam === 'youth') return false;
+        // NULL assignedTeam: auto-classify
+        const age = calculateAge(p.birthDate);
+        return age >= 22 || p.marketValue >= 5000000;
+      })
+      .map((p: any) => ({
+        ...p,
+        age: calculateAge(p.birthDate),
+        positions: calculateVirtualPositions(p.mainPosition1, p.mainPosition2, p.sidePosition1, p.sidePosition2),
+      }));
   });
 
   ipcMain.handle("players:get-youth", (_event, clubId: string) => {
@@ -329,26 +330,25 @@ export function registerPlayerHandlers(): void {
         `SELECT id, clubId, firstName, lastName, birthDate, marketValue, assignedTeam,
           purchaseDate, wasUnemployed, purchasePrice, sellPrice, mainPosition1, mainPosition2,
           sidePosition1, sidePosition2, createdAt, deletedAt
-          FROM players WHERE clubId = ? AND deletedAt IS NULL AND
-          (assignedTeam = 'youth' OR (assignedTeam IS NULL AND
-            ((strftime('%Y', 'now') - strftime('%Y', birthDate) -
-              CASE WHEN strftime('%m-%d', 'now') < strftime('%m-%d', birthDate) THEN 1 ELSE 0 END) < 22
-             AND marketValue < 5000000)))
+          FROM players WHERE clubId = ? AND deletedAt IS NULL
           AND id NOT IN (SELECT playerId FROM loans WHERE loanType = 'out' AND endDate >= date('now'))
           AND id NOT IN (SELECT playerId FROM loans WHERE loanType = 'in' AND endDate >= date('now'))`
       )
-      .all(clubId);
+      .all(clubId) as any[];
 
-    return (rows as any[]).map((p) => ({
-      ...p,
-      age: calculateAge(p.birthDate),
-      positions: calculateVirtualPositions(
-        p.mainPosition1,
-        p.mainPosition2,
-        p.sidePosition1,
-        p.sidePosition2
-      ),
-    }));
+    return rows
+      .filter((p: any) => {
+        if (p.assignedTeam === 'youth') return true;
+        if (p.assignedTeam === 'first') return false;
+        // NULL assignedTeam: auto-classify
+        const age = calculateAge(p.birthDate);
+        return age < 22 && p.marketValue < 5000000;
+      })
+      .map((p: any) => ({
+        ...p,
+        age: calculateAge(p.birthDate),
+        positions: calculateVirtualPositions(p.mainPosition1, p.mainPosition2, p.sidePosition1, p.sidePosition2),
+      }));
   });
 
   ipcMain.handle(
