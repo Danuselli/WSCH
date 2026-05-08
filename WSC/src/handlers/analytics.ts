@@ -93,14 +93,15 @@ export function registerAnalyticsHandlers(): void {
   ipcMain.handle(
     "analytics:promotion-projection",
     (_event, clubId: string) => {
-      // Only youth-team players are eligible for promotion projection
+      // Only youth-team players are eligible for promotion projection (exclude loaned-in)
       const players = db
         .prepare(
           `SELECT id, firstName, lastName, birthDate, marketValue, assignedTeam
           FROM players WHERE clubId = ? AND deletedAt IS NULL AND marketValue < 5000000 AND
           (assignedTeam = 'youth' OR (assignedTeam IS NULL AND
             (strftime('%Y', 'now') - strftime('%Y', birthDate) -
-              CASE WHEN strftime('%m-%d', 'now') < strftime('%m-%d', birthDate) THEN 1 ELSE 0 END) < 22))`
+              CASE WHEN strftime('%m-%d', 'now') < strftime('%m-%d', birthDate) THEN 1 ELSE 0 END) < 22))
+          AND id NOT IN (SELECT playerId FROM loans WHERE loanType = 'in' AND endDate >= date('now'))`
         )
         .all(clubId);
 

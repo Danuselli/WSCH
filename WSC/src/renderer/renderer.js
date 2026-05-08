@@ -1424,6 +1424,20 @@ async function renderPromotionCandidates() {
   }
 }
 
+function getProjectionSeasonStart(index) {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth(); // 0=Jan
+  let half = currentMonth < 6 ? 2 : 1;
+  let year = half === 1 ? currentYear + 1 : currentYear;
+  for (let i = 0; i < index; i++) {
+    if (half === 1) { half = 2; } else { half = 1; year++; }
+  }
+  const month = half === 1 ? 0 : 6; // 0=Jan, 6=Jul
+  const d = new Date(year, month, 1);
+  return d.toISOString().split("T")[0];
+}
+
 async function renderProjection(seasonIndex, containerId) {
   const container = document.getElementById(containerId);
   try {
@@ -1436,8 +1450,21 @@ async function renderProjection(seasonIndex, containerId) {
 
     const firstTeamPlayers = await window.wsch.getFirstTeam(state.activeClubId);
     const youthTeamPlayers = await window.wsch.getYouthTeam(state.activeClubId);
+
+    // Get loans and compute season boundary for this projection
+    let loans = [];
+    try { loans = await window.wsch.getLoansByClub(state.activeClubId); } catch (_) {}
+    const seasonStart = getProjectionSeasonStart(seasonIndex);
+
+    // Remove loaned-in players whose loan expires before this season starts
+    const expiredLoanInIds = new Set(
+      loans.filter((l) => l.loanType === "in" && l.endDate < seasonStart).map((l) => l.playerId)
+    );
+    const firstTeamPlayersFiltered = firstTeamPlayers.filter((p) => !expiredLoanInIds.has(p.id));
+    const youthTeamPlayersFiltered = youthTeamPlayers.filter((p) => !expiredLoanInIds.has(p.id));
+
     const promotedIds = new Set(projection.promotions.map(p => p.playerId));
-    const promotedPlayers = youthTeamPlayers.filter(p => promotedIds.has(p.id));
+    const promotedPlayers = youthTeamPlayersFiltered.filter(p => promotedIds.has(p.id));
 
     // Only show NEW promotions this season in the list
     const prevPromotedIds = new Set();
@@ -1450,8 +1477,8 @@ async function renderProjection(seasonIndex, containerId) {
       }
     }
     const newPromotedPlayers = promotedPlayers.filter(p => !prevPromotedIds.has(p.id));
-    const futureFirstTeam = [...firstTeamPlayers, ...promotedPlayers];
-    const futureYouthTeam = youthTeamPlayers.filter(p => !promotedIds.has(p.id));
+    const futureFirstTeam = [...firstTeamPlayersFiltered, ...promotedPlayers];
+    const futureYouthTeam = youthTeamPlayersFiltered.filter(p => !promotedIds.has(p.id));
 
     const proj = state.formationProjection[seasonIndex];
     const firstKey = proj.first;
