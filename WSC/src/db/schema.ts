@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS players (
   wscPlayerId INTEGER,
   createdAt TEXT NOT NULL,
   deletedAt TEXT,
-  assignedTeam TEXT DEFAULT 'youth',
+  assignedTeam TEXT DEFAULT NULL,
   FOREIGN KEY (clubId) REFERENCES clubs(id)
 );
 

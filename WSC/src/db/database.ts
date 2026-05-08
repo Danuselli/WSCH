@@ -50,6 +50,7 @@ class SqlJsDatabase {
     // Run safe migrations (ignore errors for already-existing columns/tables)
     const migrations = [
       "ALTER TABLE settings ADD COLUMN formations TEXT DEFAULT NULL",
+      "UPDATE players SET assignedTeam = NULL WHERE assignedTeam = 'youth'",
     ];
     for (const sql of migrations) {
       try {
