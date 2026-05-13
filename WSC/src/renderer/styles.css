@@ -452,6 +452,75 @@ textarea:focus {
   color: var(--text);
 }
 
+/* Match Stats Modal */
+.stats-team-panel {
+  background: #f8faff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.stats-team-panel h4 {
+  margin: 0 0 10px 0;
+  font-size: 1.05rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+
+.stats-team-panel h5 {
+  margin: 10px 0 6px 0;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.stats-section {
+  margin-bottom: 8px;
+}
+
+.stats-section .players-table {
+  font-size: 12px;
+}
+
+.stats-section .players-table th {
+  padding: 4px 8px;
+}
+
+.stats-section .players-table td {
+  padding: 2px 8px;
+}
+
+.btn-success {
+  background: var(--success);
+  color: #fff;
+}
+
+.btn-success:hover {
+  opacity: 0.85;
+}
+
+#spielplan-textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+#spielplan-parse-result {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+/* Stats textareas in match-stats modal */
+.stats-textarea {
+  width: 100%;
+  resize: vertical;
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 11px;
+}
+
+.stats-players-list {
+  max-height: 350px;
+  overflow-y: auto;
+}
+
 .modal-body {
   margin: 16px 0;
 }

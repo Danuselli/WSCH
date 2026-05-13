@@ -1,0 +1,26 @@
+Shots:5 Duels:10 Passes:11 Merged:11
+Passes players:
+  R. Rangel key=rangel|r
+  O. Campos key=campos|o
+  T. Bulut key=bulut|t
+  D. Prpic key=prpic|d
+  E. Baum key=baum|e
+  M. Bidstrup key=bidstrup|m
+  J. Simões key=simões|j
+  M. Shaparenko key=shaparenko|m
+  F. Amuzu key=amuzu|f
+  V. Vanat key=vanat|v
+  R. Del Castillo key=castillo|r del
+
+Merged:
+  M. Bidstrup shots=2 duels=6/11 passes=5/7
+  M. Shaparenko shots=2 duels=2/4 passes=2/3
+  F. Amuzu shots=1 duels=0/4 passes=3/5
+  V. Vanat shots=2 duels=3/4 passes=8/8
+  R. Del Castillo shots=2 duels=2/4 passes=1/2
+  O. Campos shots=0 duels=1/7 passes=5/6
+  T. Bulut shots=0 duels=4/5 passes=3/3
+  D. Prpic shots=0 duels=5/9 passes=3/3
+  E. Baum shots=0 duels=6/9 passes=3/5
+  J. Simões shots=0 duels=8/17 passes=6/9
+  R. Rangel shots=0 duels=0/null passes=1/4

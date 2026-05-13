@@ -8,6 +8,7 @@
     "build": "tsc && npm run copy:renderer",
     "copy:renderer": "node scripts/copy-renderer.mjs",
     "import:teams": "node scripts/import-teams.mjs",
+    "import:countries": "node scripts/import-countries.mjs",
     "typecheck": "tsc --noEmit",
     "start": "npm run build && electron ."
   },

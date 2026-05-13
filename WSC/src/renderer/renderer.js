@@ -610,6 +610,10 @@ async function addPlayer() {
     sidePosition1, sidePosition2, wasUnemployed, wscPlayerId
   };
 
+  // Gather nationality IDs
+  const nat1Id = document.getElementById("player-nat-1-id")?.value || null;
+  const nat2Id = document.getElementById("player-nat-2-id")?.value || null;
+
   try {
     setStatus("Prüfe auf Duplikate...");
 
@@ -665,6 +669,11 @@ async function addPlayer() {
     // Create new player
     setStatus("Spieler wird hinzugefügt...");
     const newPlayer = await window.wsch.createPlayer(playerData);
+    // Save nationalities for the created player
+    const natIds = [nat1Id, nat2Id].filter(Boolean);
+    if (natIds.length > 0 && newPlayer) {
+      try { await window.wsch.setPlayerNationalities({ playerId: newPlayer.id, countryIds: natIds }); } catch (_) {}
+    }
 
     if (!newPlayer) {
       setStatus("Fehler: Leere Antwort vom Server", "error");
@@ -814,6 +823,12 @@ async function editPlayerModal(playerId) {
   document.getElementById("modal-title").textContent =
     `${player.firstName} ${player.lastName} bearbeiten`;
 
+  // Fetch nationalities
+  let nats = [];
+  try { nats = await window.wsch.getPlayerNationalities(playerId); } catch (_) { /* ignore */ }
+  const nat1 = nats.length > 0 ? nats[0] : null;
+  const nat2 = nats.length > 1 ? nats[1] : null;
+
   modalBody.innerHTML = `
     <div class="form-grid">
       <div class="form-group">
@@ -831,6 +846,26 @@ async function editPlayerModal(playerId) {
       <div class="form-group">
         <label>Kaufdatum:</label>
         <input type="date" id="edit-purchase-date" value="${player.purchaseDate}" />
+      </div>
+      <div class="form-group">
+        <label>Staatszugehörigkeit 1:</label>
+        <div class="autocomplete-wrapper">
+          <input type="text" id="edit-nat-1" placeholder="Land suchen…" autocomplete="off"
+            value="${escapeHtml(nat1 ? nat1.iso3 + ' ' + nat1.nameDe : '')}"
+            oninput="searchCountry('edit-nat-1')" onfocus="searchCountry('edit-nat-1')" />
+          <ul class="autocomplete-list" id="edit-nat-1-list"></ul>
+        </div>
+        <input type="hidden" id="edit-nat-1-id" value="${nat1 ? nat1.countryId : ''}" />
+      </div>
+      <div class="form-group">
+        <label>Staatszugehörigkeit 2 (optional):</label>
+        <div class="autocomplete-wrapper">
+          <input type="text" id="edit-nat-2" placeholder="Land suchen…" autocomplete="off"
+            value="${escapeHtml(nat2 ? nat2.iso3 + ' ' + nat2.nameDe : '')}"
+            oninput="searchCountry('edit-nat-2')" onfocus="searchCountry('edit-nat-2')" />
+          <ul class="autocomplete-list" id="edit-nat-2-list"></ul>
+        </div>
+        <input type="hidden" id="edit-nat-2-id" value="${nat2 ? nat2.countryId : ''}" />
       </div>
       <div class="form-group">
         <label>Marktwert (€):</label>
@@ -902,6 +937,8 @@ async function savePlayerChanges() {
     const sidePosition1 = document.getElementById("edit-side-pos-1").value || null;
     const sidePosition2 = document.getElementById("edit-side-pos-2").value || null;
     const wasUnemployed = document.getElementById("edit-was-unemployed").checked;
+    const nat1Id = document.getElementById("edit-nat-1-id")?.value || null;
+    const nat2Id = document.getElementById("edit-nat-2-id")?.value || null;
 
     if (!firstName || !lastName || !birthDate || !purchaseDate || !mainPosition1) {
       setStatus("Vorname, Nachname, Geburtsdatum, Kaufdatum und Hauptposition sind erforderlich", "error");
@@ -925,6 +962,12 @@ async function savePlayerChanges() {
       sidePosition2,
       wasUnemployed,
     });
+
+    // Save nationalities
+    const natIds = [nat1Id, nat2Id].filter(Boolean);
+    if (natIds.length > 0) {
+      try { await window.wsch.setPlayerNationalities({ playerId: currentEditingPlayer.id, countryIds: natIds }); } catch (_) { /* ignore */ }
+    }
 
     await loadClubData();
     renderAllTabs();
@@ -956,7 +999,7 @@ async function renderPlayersList() {
     if (counter) counter.textContent = `(${loansInCount}/5)`;
 
     tbody.innerHTML = allPlayers
-      .filter((p) => !p.deletedAt)
+      .filter((p) => !p.deletedAt && p.clubId === state.activeClubId)
       .map(
         (player) => {
           const loan = loanMap.get(player.id);
@@ -1404,16 +1447,40 @@ async function initApp() {
     // Season games
     document.getElementById("season-add-game-btn").addEventListener("click", () => addSeasonGame(state.activeClubId, "season-game-date", "season-game-type", "season-game-competition", "season-game-opponent", "season-games-list"));
     document.getElementById("youth-add-game-btn").addEventListener("click", () => addSeasonGame(state.activeClubId, "youth-game-date", "youth-game-type", "youth-game-competition", "youth-game-opponent", "youth-games-list"));
-    document.getElementById("season-upload-btn").addEventListener("click", () => setStatus("Spielplan-Upload (Parser folgt)", "ok"));
+
+    // Schedule import (in Saison tab)
+    document.getElementById("season-parse-btn").addEventListener("click", parseSeasonSchedule);
+    document.getElementById("season-import-btn").addEventListener("click", importSeasonMatches);
+    // Schedule import (in Jugendsaison tab)
+    document.getElementById("youth-parse-btn").addEventListener("click", parseYouthSchedule);
+    document.getElementById("youth-import-btn").addEventListener("click", importYouthMatches);
 
     // Game stats modal
     document.getElementById("game-stats-save-btn").addEventListener("click", saveGameStats);
     document.getElementById("game-stats-cancel-btn").addEventListener("click", () => { closeModal("game-stats-modal"); pendingGameStatsGameId = null; });
 
+    // Enhanced match stats modal (2-stage)
+    document.getElementById("match-stats-next-btn").addEventListener("click", parseStatsAndShowStage2);
+    document.getElementById("match-stats-save-btn").addEventListener("click", saveMatchStats);
+    document.getElementById("match-stats-cancel-btn").addEventListener("click", () => { closeModal("match-stats-modal"); pendingMatchStatsGameId = null; });
+    document.getElementById("match-stats-cancel2-btn").addEventListener("click", () => { closeModal("match-stats-modal"); pendingMatchStatsGameId = null; });
+
+    // Player match modal
+    document.getElementById("player-match-confirm-btn").addEventListener("click", confirmPlayerMatchForStats);
+    document.getElementById("player-match-cancel-btn").addEventListener("click", () => closeModal("player-match-modal"));
+
     // Retro transfer
     document.getElementById("retro-transfer-save-btn").addEventListener("click", saveRetroTransfer);
     document.getElementById("retro-transfer-cancel-btn").addEventListener("click", () => closeModal("retro-transfer-modal"));
     document.getElementById("retro-transfer-btn").addEventListener("click", openRetroTransfer);
+
+    // Scouting filter
+    document.getElementById("scouting-filter-btn").addEventListener("click", renderScouting);
+    // Populate scouting position filter
+    const scoutingPos = document.getElementById("scouting-pos-filter");
+    if (scoutingPos) {
+      scoutingPos.innerHTML = '<option value="">- Position wählen -</option>' + POSITIONS.map(p => `<option value="${p}">${p}</option>`).join("");
+    }
 
     setStatus("App bereit", "success");
   } catch (error) {
@@ -1564,8 +1631,8 @@ async function renderProjection(seasonIndex, containerId) {
       }
     }
 
-    // Mark promoted youth players in green
-    for (const p of promotedPlayers) {
+    // Mark promoted youth players in green — ONLY new promotions this season
+    for (const p of newPromotedPlayers) {
       renderLoanMap.set(p.id, { loanType: "promoted" });
     }
 
@@ -1722,23 +1789,87 @@ async function renderYouthSeasonGames() {
 
 async function renderGamesForTarget(listId, dateId, typeId, compId, oppId, clubId) {
   const tbody = document.getElementById(listId);
+  const isYouth = listId === "youth-games-list";
   try {
-    const games = await window.wsch.getGamesByClub(clubId);
+    const games = await window.wsch.getGamesByClub(clubId, isYouth ? "youth" : "first");
     if (games.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5">Keine Spiele.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8">Keine Spiele.</td></tr>';
       return;
     }
-    tbody.innerHTML = games.map((g) => `
+
+    // Competition options for the dropdown
+    const compOptions = isYouth
+      ? ["Jugendliga 1","Jugendliga 2","Jugendliga 3","Jugendliga 4","Jugendliga 5","Jugendliga 6","Jugendcup"]
+      : ["Meisterschaft","Cup","Ligacup","Europapokal-Quali","Champions League","Europa League","European Conference League"];
+
+    tbody.innerHTML = games.map((g) => {
+      const hasResult = g.resultHome != null && g.resultAway != null;
+      const resultText = hasResult
+        ? `${g.resultHome}:${g.resultAway}`
+        : "—";
+      const ourGoals = g.gameType === "home" ? g.resultHome : g.resultAway;
+      const oppGoals = g.gameType === "home" ? g.resultAway : g.resultHome;
+      const resultColor = hasResult
+        ? (ourGoals > oppGoals ? ' style="color:var(--success);font-weight:bold;"' :
+           ourGoals < oppGoals ? ' style="color:var(--danger);font-weight:bold;"' : '')
+        : '';
+
+      // Build competition select options
+      const currentComp = g.competition || (isYouth ? "Jugendliga 1" : "Meisterschaft");
+      const compSelect = `<select
+        class="game-comp-select"
+        data-gameid="${g.id}"
+        onchange="updateGameCompetition('${g.id}', this.value, '${listId}')"
+        style="font-size:11px;padding:2px 4px;max-width:180px;"
+        onclick="event.stopPropagation();"
+      >${compOptions.map(c => `<option value="${c}" ${c === currentComp ? "selected" : ""}>${c}</option>`).join("")}</select>`;
+
+      return `
       <tr>
         <td>${formatDate(g.gameDate)}</td>
-        <td>${g.competition || "—"}</td>
-        <td>${g.gameType === "home" ? "🏠 Heim" : "✈ Auswärts"}</td>
+        <td>${compSelect}</td>
+        <td>${g.matchday || (g.gameType === "home" ? "Heim" : "Auswärts")}</td>
         <td>${g.opponentName || "—"}</td>
-        <td><button class="btn-small" onclick="openGameStats('${g.id}')">Stats</button></td>
-        <td><button class="btn-small btn-danger" onclick="deleteSeasonGame('${g.id}', '${listId}')">Löschen</button></td>
-      </tr>`).join("");
+        <td${resultColor}>${resultText}</td>
+        <td>${hasResult ? `<button class="btn-small" onclick="openMatchStats('${g.id}')">📊 Stats</button>` : `<button class="btn-small" onclick="addGameResult('${g.id}','${listId}')">📝 Ergebnis</button>`}</td>
+        <td><button class="btn-small btn-danger" onclick="deleteSeasonGame('${g.id}', '${listId}')">🗑</button></td>
+      </tr>`;
+    }).join("");
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="5">Fehler: ${err.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8">Fehler: ${err.message}</td></tr>`;
+  }
+}
+
+/** Update a single game's competition via IPC */
+async function updateGameCompetition(gameId, competition, listId) {
+  try {
+    await window.wsch.updateGameCompetition({ gameId, competition });
+    setStatus("Wettbewerb aktualisiert", "success");
+  } catch (err) {
+    setStatus(`Fehler: ${err.message}`, "error");
+    if (listId === "season-games-list") renderSeasonGames();
+    else if (listId === "youth-games-list") renderYouthSeasonGames();
+  }
+}
+
+/** Prompt for a game result, then open stats */
+async function addGameResult(gameId, listId) {
+  const resultStr = prompt("Ergebnis eingeben (z.B. 3:1):", "0:0");
+  if (!resultStr) return;
+  const match = resultStr.trim().match(/^(\d+)\s*:\s*(\d+)$/);
+  if (!match) { setStatus("Ungültiges Format. Bsp: 3:1", "error"); return; }
+  const resultHome = parseInt(match[1]);
+  const resultAway = parseInt(match[2]);
+  try {
+    await window.wsch.updateGameResult({ gameId, resultHome, resultAway });
+    setStatus(`Ergebnis ${resultHome}:${resultAway} gespeichert`, "success");
+    // Re-render the game list to show the result and Stats button
+    if (listId === "season-games-list") await renderSeasonGames();
+    else if (listId === "youth-games-list") await renderYouthSeasonGames();
+    // Open stats dialog immediately
+    openMatchStats(gameId);
+  } catch (err) {
+    setStatus(`Fehler: ${err.message}`, "error");
   }
 }
 
@@ -1747,12 +1878,29 @@ async function addSeasonGame(clubId, dateId, typeId, compId, oppId, listId) {
   const type = document.getElementById(typeId).value;
   const competition = document.getElementById(compId).value;
   const opp = document.getElementById(oppId).value.trim();
+  const roundEl = document.getElementById(listId === "youth-games-list" ? "youth-game-round" : "season-game-round");
+  const round = roundEl ? roundEl.value.trim() : "";
   if (!date) { setStatus("Datum erforderlich", "error"); return; }
+  if (!opp) { setStatus("Gegner erforderlich", "error"); return; }
   try {
     const season = await window.wsch.getOrCreateSeason(clubId);
-    await window.wsch.createGame({ clubId, gameDate: date, gameType: type, seasonId: season.id, opponentName: opp, competition });
+
+    // Look up opponent in teams DB
+    let opponentTeamId = null;
+    try {
+      const teams = await window.wsch.getAllTeams();
+      const match = teams.find(t => t.name.toLowerCase() === opp.toLowerCase());
+      if (match) opponentTeamId = match.id;
+    } catch (_) {}
+
+    await window.wsch.createGame({
+      clubId, gameDate: date, gameType: type, seasonId: season.id,
+      opponentName: opp, competition, matchday: round || null,
+      opponentTeamId, teamType: listId === "youth-games-list" ? "youth" : "first"
+    });
     document.getElementById(dateId).value = "";
     document.getElementById(oppId).value = "";
+    if (roundEl) roundEl.value = "";
     await renderGamesForTarget(listId, dateId, typeId, compId, oppId, clubId);
     setStatus("Spiel hinzugefügt", "success");
   } catch (err) { setStatus(`Fehler: ${err.message}`, "error"); }
@@ -1818,20 +1966,91 @@ async function deleteSeasonGame(gameId, listId) {
 async function renderScouting() {
   if (!state.activeClubId) return;
   const tbody = document.getElementById("scouting-list");
+  const posFilter = document.getElementById("scouting-pos-filter")?.value || "";
+  const minGames = parseInt(document.getElementById("scouting-min-games")?.value) || 1;
+  const minDuelPct = parseInt(document.getElementById("scouting-min-duel-pct")?.value) || 0;
+  const minPassPct = parseInt(document.getElementById("scouting-min-pass-pct")?.value) || 0;
+
+  if (!posFilter) { tbody.innerHTML = '<tr><td colspan="12">Bitte Position wählen.</td></tr>'; return; }
+
   try {
-    const stats = await window.wsch.getScoutingStats(state.activeClubId);
-    if (stats.length === 0) { tbody.innerHTML = '<tr><td colspan="7">Keine Daten.</td></tr>'; return; }
-    tbody.innerHTML = stats.map((s) => `
-      <tr>
+    const stats = await window.wsch.getScoutingStats({ clubId: state.activeClubId, position: posFilter, minGames });
+    if (stats.length === 0) { tbody.innerHTML = '<tr><td colspan="12">Keine Daten.</td></tr>'; return; }
+
+    // Compute percentages
+    const enriched = stats.map(s => {
+      const duelPct = (s.totalDuelsTotal > 0) ? Math.round((s.totalDuelsWon / s.totalDuelsTotal) * 100) : 0;
+      const passPct = (s.totalPassesTotal > 0) ? Math.round((s.totalPassesOk / s.totalPassesTotal) * 100) : 0;
+      return { ...s, duelPct, passPct };
+    });
+
+    // Filter by percentages
+    const filtered = enriched.filter(s => s.duelPct >= minDuelPct && s.passPct >= minPassPct);
+
+    // Sort by rating descending (nulls last)
+    filtered.sort((a, b) => {
+      if (a.avgRating == null && b.avgRating == null) return 0;
+      if (a.avgRating == null) return 1;
+      if (b.avgRating == null) return -1;
+      return a.avgRating - b.avgRating; // lower note = better
+    });
+
+    // Sort ALL players by rating ascending (lower = better), nulls last
+    filtered.sort((a, b) => {
+      if (a.avgRating == null && b.avgRating == null) return 0;
+      if (a.avgRating == null) return 1;
+      if (b.avgRating == null) return -1;
+      return a.avgRating - b.avgRating;
+    });
+
+    // Take top 15 overall (own + opponent mixed), sorted by rating
+    let top15 = filtered.slice(0, 15);
+    const top15Ids = new Set(top15.map(p => p.playerId));
+
+    // Count own players already in top 15
+    const ownInTop15 = top15.filter(p => p.clubId === state.activeClubId).length;
+
+    // Build display: top 15 first, then append missing own players if needed
+    const display = [...top15];
+    if (ownInTop15 < 2) {
+      const need = 2 - ownInTop15;
+      // First try from filtered list (respecting percentage criteria)
+      let extraOwn = filtered.filter(p => p.clubId === state.activeClubId && !top15Ids.has(p.playerId)).slice(0, need);
+      // If still not enough, relax percentage filter for own players
+      if (extraOwn.length < need) {
+        const remaining = enriched.filter(p => p.clubId === state.activeClubId && !top15Ids.has(p.playerId) && !extraOwn.find(e => e.playerId === p.playerId)).slice(0, need - extraOwn.length);
+        extraOwn = [...extraOwn, ...remaining];
+      }
+      display.push(...extraOwn);
+    }
+
+    tbody.innerHTML = display.map(s => {
+      const isOwn = s.clubId === state.activeClubId;
+      // Check if the FILTERED position is a secondary position for this player
+      const filterPos = document.getElementById("scouting-pos-filter")?.value || "";
+      const isFilteredSecondary = filterPos && s.mainPosition1 !== filterPos && (
+        s.mainPosition2 === filterPos || s.sidePosition1 === filterPos || s.sidePosition2 === filterPos
+      );
+      const posDisplay = (s.mainPosition1 || "?") + (isFilteredSecondary ? "*" : "");
+      const ownBadge = isOwn ? ' style="background:#e8f5e9;"' : "";
+      const duelDisplay = `${s.totalDuelsWon||0}/${s.totalDuelsTotal||0} (${s.duelPct}%)`;
+      const passDisplay = `${s.totalPassesOk||0}/${s.totalPassesTotal||0} (${s.passPct}%)`;
+      return `<tr${ownBadge}>
         <td>${s.firstName} ${s.lastName}</td>
-        <td>${s.mainPosition1 || "?"}</td>
+        <td title="${isFilteredSecondary ? 'Gefilterte Position = Nebenposition' : 'Gefilterte Position = Hauptposition'}">${posDisplay}</td>
         <td>${s.games || 0}</td>
         <td>${s.totalGoals || 0}</td>
         <td>${s.totalAssists || 0}</td>
-        <td>${s.avgRating || "—"}</td>
-        <td>${formatCurrency(s.marketValue)}</td>
-      </tr>`).join("");
-  } catch (err) { tbody.innerHTML = `<tr><td colspan="7">Fehler: ${err.message}</td></tr>`; }
+        <td>${s.totalShots || 0}</td>
+        <td>${duelDisplay}</td>
+        <td>${passDisplay}</td>
+        <td>${s.avgRating != null ? s.avgRating : "—"}</td>
+        <td>${s.totalYellowCards || 0}</td>
+        <td>${s.totalRedCards || 0}</td>
+        <td>${s.totalMinutesPlayed || 0}</td>
+      </tr>`;
+    }).join("");
+  } catch (err) { tbody.innerHTML = `<tr><td colspan="12">Fehler: ${err.message}</td></tr>`; }
 }
 
 // ============================================================================
@@ -1933,3 +2152,774 @@ async function recallLoan(loanId) {
     setStatus(`Fehler: ${err.message}`, "error");
   }
 }
+
+// ============================================================================
+// SCHEDULE IMPORT (in Saison & Jugendsaison tabs)
+// ============================================================================
+
+let pendingSeasonMatches = [];
+let pendingYouthMatches = [];
+
+/** Parse & preview schedule for Erste Mannschaft */
+async function parseSeasonSchedule() {
+  const textarea = document.getElementById("season-import-textarea");
+  const text = textarea.value.trim();
+  if (!text) { setStatus("Kein Text zum Parsen", "error"); return; }
+
+  try {
+    const result = await window.wsch.parseSchedule({ text });
+    pendingSeasonMatches = result.matches;
+
+    const previewDiv = document.getElementById("season-parse-result");
+    const importBtn = document.getElementById("season-import-btn");
+
+    if (result.errors.length > 0) {
+      previewDiv.innerHTML = `<div class="info-box" style="background:#fff3cd;color:#856404;">⚠️ ${result.errors.length} Warnung(en):<br>${result.errors.slice(0,5).join("<br>")}${result.errors.length > 5 ? "<br>…" : ""}</div>`;
+    } else {
+      previewDiv.innerHTML = `<div class="info-box" style="background:#d4edda;color:#155724;">✅ ${result.matches.length} Spiele erkannt.</div>`;
+    }
+
+    if (result.matches.length > 0) {
+      importBtn.disabled = false;
+      importBtn.textContent = `📥 ${result.matches.length} Spiele importieren`;
+
+      const euroOpts = ["Champions League", "Europa League", "European Conference League"];
+
+      let html = '<table class="players-table" style="font-size:11px;"><thead><tr><th>Datum</th><th>Runde</th><th>Gegner</th><th>Ort</th><th>Ergebnis</th><th>Bewerb</th></tr></thead><tbody>';
+      for (const m of result.matches) {
+        const resultText = m.resultHome != null ? `${m.resultHome}:${m.resultAway}${m.resultNote ? ' ' + m.resultNote : ''}` : "—";
+        const locText = m.homeAway === 'H' ? 'Heim' : 'Auswärts';
+        const isEuro = m.competition === 'Europapokal' || m.competition === 'Europapokal-Quali';
+
+        if (isEuro) {
+          // Per-match European competition dropdown
+          const euroSelect = `<select class="preview-euro-select" data-idx="${result.matches.indexOf(m)}" onchange="updatePreviewEuroComp(this)" style="font-size:10px;padding:1px 3px;">${euroOpts.map(o => `<option value="${o}">${o}</option>`).join("")}</select>`;
+          html += `<tr style="background:#fff8e1;"><td>${m.date}</td><td>${m.round}</td><td>${m.opponent}</td><td>${locText}</td><td>${resultText}</td><td>${euroSelect}</td></tr>`;
+        } else {
+          html += `<tr><td>${m.date}</td><td>${m.round}</td><td>${m.opponent}</td><td>${locText}</td><td>${resultText}</td><td>${m.competition}</td></tr>`;
+        }
+      }
+      html += '</tbody></table>';
+
+      const euroCount = result.matches.filter(m => m.competition === 'Europapokal' || m.competition === 'Europapokal-Quali').length;
+      if (euroCount > 0) {
+        html += `<p style="font-size:11px;color:var(--warning);margin-top:4px;">⚠️ ${euroCount} Europapokal-Spiel(e): Wettbewerb oben auswählen, dann importieren.</p>`;
+      }
+      previewDiv.innerHTML += html;
+    } else {
+      importBtn.disabled = true;
+      importBtn.textContent = "📥 Importieren";
+    }
+
+    setStatus(`${result.matches.length} Spiele geparst`, "success");
+  } catch (err) {
+    setStatus(`Parser-Fehler: ${err.message}`, "error");
+  }
+}
+
+/** Called when user changes a per-match European competition in the preview */
+function updatePreviewEuroComp(selectEl) {
+  const idx = parseInt(selectEl.dataset.idx);
+  if (idx >= 0 && idx < pendingSeasonMatches.length) {
+    pendingSeasonMatches[idx].competition = selectEl.value;
+  }
+}
+
+/** Import parsed season matches */
+async function importSeasonMatches() {
+  if (!state.activeClubId || pendingSeasonMatches.length === 0) return;
+  const overwrite = document.getElementById("season-overwrite").checked;
+
+  try {
+    const result = await window.wsch.importMatches({
+      clubId: state.activeClubId,
+      matches: pendingSeasonMatches,
+      overwriteExisting: overwrite,
+      teamType: "first",
+    });
+    setStatus(`${result.imported} importiert, ${result.updated} aktualisiert, ${result.skipped} übersprungen`, "success");
+    if (result.errors.length > 0) {
+      setStatus(`Fehler bei ${result.errors.length} Spielen: ${result.errors.slice(0,3).join("; ")}`, "error");
+    }
+    pendingSeasonMatches = [];
+    document.getElementById("season-import-btn").disabled = true;
+    document.getElementById("season-import-textarea").value = "";
+    document.getElementById("season-parse-result").innerHTML = "";
+    renderSeasonGames();
+  } catch (err) {
+    setStatus(`Import-Fehler: ${err.message}`, "error");
+  }
+}
+
+/** Parse & preview schedule for Jugendmannschaft */
+async function parseYouthSchedule() {
+  const textarea = document.getElementById("youth-import-textarea");
+  const text = textarea.value.trim();
+  if (!text) { setStatus("Kein Text zum Parsen", "error"); return; }
+
+  const leagueNumber = parseInt(document.getElementById("youth-league-auto").value) || 1;
+
+  try {
+    const result = await window.wsch.parseYouthSchedule({ text, leagueNumber });
+    pendingYouthMatches = result.matches;
+
+    const previewDiv = document.getElementById("youth-parse-result");
+    const importBtn = document.getElementById("youth-import-btn");
+
+    if (result.errors.length > 0) {
+      previewDiv.innerHTML = `<div class="info-box" style="background:#fff3cd;color:#856404;">⚠️ ${result.errors.length} Warnung(en):<br>${result.errors.slice(0,5).join("<br>")}</div>`;
+    } else {
+      previewDiv.innerHTML = `<div class="info-box" style="background:#d4edda;color:#155724;">✅ ${result.matches.length} Jugendspiele erkannt.</div>`;
+    }
+
+    if (result.matches.length > 0) {
+      importBtn.disabled = false;
+      importBtn.textContent = `📥 ${result.matches.length} Spiele importieren`;
+      let html = '<table class="players-table" style="font-size:11px;"><thead><tr><th>Datum</th><th>Runde</th><th>Gegner</th><th>Ort</th><th>Ergebnis</th><th>Bewerb</th></tr></thead><tbody>';
+      for (const m of result.matches) {
+        const resultText = m.resultHome != null ? `${m.resultHome}:${m.resultAway}${m.resultNote ? ' ' + m.resultNote : ''}` : "—";
+        const locText = m.homeAway === 'H' ? 'Heim' : 'Auswärts';
+        html += `<tr><td>${m.date}</td><td>${m.round}</td><td>${m.opponent}</td><td>${locText}</td><td>${resultText}</td><td>${m.competition}</td></tr>`;
+      }
+      html += '</tbody></table>';
+      previewDiv.innerHTML += html;
+    }
+
+    setStatus(`${result.matches.length} Jugendspiele geparst`, "success");
+  } catch (err) {
+    setStatus(`Parser-Fehler: ${err.message}`, "error");
+  }
+}
+
+/** Import parsed youth matches */
+async function importYouthMatches() {
+  if (!state.activeClubId || pendingYouthMatches.length === 0) return;
+  const overwrite = document.getElementById("youth-overwrite").checked;
+
+  try {
+    const result = await window.wsch.importMatches({
+      clubId: state.activeClubId,
+      matches: pendingYouthMatches,
+      overwriteExisting: overwrite,
+      teamType: "youth",
+    });
+    setStatus(`${result.imported} importiert, ${result.updated} aktualisiert, ${result.skipped} übersprungen`, "success");
+    pendingYouthMatches = [];
+    document.getElementById("youth-import-btn").disabled = true;
+    document.getElementById("youth-import-textarea").value = "";
+    document.getElementById("youth-parse-result").innerHTML = "";
+    renderYouthSeasonGames();
+  } catch (err) {
+    setStatus(`Import-Fehler: ${err.message}`, "error");
+  }
+}
+
+// ============================================================================
+// ENHANCED MATCH STATS (2-stage: paste text → player list, max 16 per team)
+// ============================================================================
+
+let pendingMatchStatsGameId = null;
+let statsStage2Own = [];  // { name, playerId, goals, assists, shots, duelsWon, duelsTotal, passesOk, passesTotal, rating, yellowCards, yellowRedCards, redCards, minutesPlayed, isNew }
+let statsStage2Opp = [];
+let pendingPlayerAddTeam = null; // 'own' or 'opp' — which team are we adding a player to?
+
+async function openMatchStats(gameId) {
+  pendingMatchStatsGameId = gameId;
+  statsStage2Own = [];
+  statsStage2Opp = [];
+
+  // Get game info for the title
+  try {
+    const games = await window.wsch.getGamesWithResults(state.activeClubId);
+    const game = games.find(g => g.id === gameId);
+    if (game) {
+      document.getElementById("match-stats-title").textContent =
+        `${game.gameType === "home" ? "Heim" : "Auswärts"}: ${game.opponentName || "Gegner"} — ${game.resultHome}:${game.resultAway}`;
+    }
+  } catch (_) { /* ignore */ }
+
+  // Load existing saved stats from DB
+  try {
+    const data = await window.wsch.getMatchStats(gameId);
+    if (data) {
+      for (const s of data.ownStats) {
+        const name = (s.firstName && s.lastName) ? `${s.firstName} ${s.lastName}` : (s.opponentPlayerName || "?");
+        statsStage2Own.push({
+          name, playerId: s.playerId,
+          goals: s.goals || 0, assists: s.assists || 0,
+          shots: s.shots || 0, duelsWon: s.duelsWon || 0, duelsTotal: s.duelsTotal,
+          passesOk: s.successfulPasses || 0, passesTotal: s.passesTotal,
+          rating: s.rating, yellowCards: s.yellowCards || 0, yellowRedCards: s.yellowRedCards || 0, redCards: s.redCards || 0, minutesPlayed: s.minutesPlayed || 0,
+          isNew: false,
+        });
+      }
+      for (const s of data.oppStats) {
+        const name = s.opponentPlayerName || ((s.firstName && s.lastName) ? `${s.firstName} ${s.lastName}` : "?");
+        statsStage2Opp.push({
+          name, playerId: s.playerId,
+          goals: s.goals || 0, assists: s.assists || 0,
+          shots: s.shots || 0, duelsWon: s.duelsWon || 0, duelsTotal: s.duelsTotal,
+          passesOk: s.successfulPasses || 0, passesTotal: s.passesTotal,
+          rating: s.rating, yellowCards: s.yellowCards || 0, yellowRedCards: s.yellowRedCards || 0, redCards: s.redCards || 0, minutesPlayed: s.minutesPlayed || 0,
+          isNew: false,
+        });
+      }
+    }
+  } catch (_) { /* no saved stats yet */ }
+
+  // If stats already exist in DB, skip Stage 1 (paste) and go directly to Stage 2
+  const hasExistingStats = statsStage2Own.length > 0 || statsStage2Opp.length > 0;
+  if (hasExistingStats) {
+    renderStatsStage2();
+    document.getElementById("match-stats-stage1").style.display = "none";
+    document.getElementById("match-stats-stage2").style.display = "block";
+  } else {
+    showStatsStage1();
+  }
+  openModal("match-stats-modal");
+}
+
+function showStatsStage1() {
+  document.getElementById("match-stats-stage1").style.display = "block";
+  document.getElementById("match-stats-stage2").style.display = "none";
+  // Clear textareas
+  ["ms-shots-own","ms-duels-own","ms-passes-own","ms-shots-opp","ms-duels-opp","ms-passes-opp"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
+}
+
+async function parseStatsAndShowStage2() {
+  const shotsOwn = document.getElementById("ms-shots-own").value.trim();
+  const duelsOwn = document.getElementById("ms-duels-own").value.trim();
+  const passesOwn = document.getElementById("ms-passes-own").value.trim();
+  const shotsOpp = document.getElementById("ms-shots-opp").value.trim();
+  const duelsOpp = document.getElementById("ms-duels-opp").value.trim();
+  const passesOpp = document.getElementById("ms-passes-opp").value.trim();
+
+  try {
+    const parsed = await window.wsch.parseStatsText({
+      shotsOwn, duelsOwn, passesOwn,
+      shotsOpp, duelsOpp, passesOpp,
+    });
+
+    // Build fresh statsStage2 arrays from parsed data (server already merged duplicates)
+    // Keep existing players that have already been matched to DB players
+    const keepExistingDB = (existing, parsedList, isOwn) => {
+      // Build fresh list from parsed data (server already merged)
+      // ONLY keep existing DB-matched players that also appear in parsed data
+      const existingByLastWord = new Map();
+      for (const ex of existing) {
+        if (ex.playerId) {
+          // Get last word of full name for matching against parsed last names
+          const nameParts = ex.name.split(/\s+/);
+          const lastWord = nameParts[nameParts.length - 1].toLowerCase();
+          existingByLastWord.set(lastWord, ex);
+        }
+      }
+
+      const result = [];
+      const usedExisting = new Set();
+
+      for (const p of parsedList) {
+        // Extract last word from parsed last name (e.g., "Del Castillo" → "castillo")
+        const pLastName = p.lastName.toLowerCase();
+        const pLastWord = pLastName.split(/\s+/).pop();
+
+        const dbMatch = existingByLastWord.get(pLastWord);
+        if (dbMatch) {
+          // Update existing DB-matched player with new stats
+          dbMatch.shots = typeof p.shots === 'number' ? p.shots : dbMatch.shots;
+          dbMatch.duelsWon = typeof p.duelsWon === 'number' ? p.duelsWon : dbMatch.duelsWon;
+          dbMatch.duelsTotal = p.duelsTotal != null ? p.duelsTotal : dbMatch.duelsTotal;
+          dbMatch.passesOk = typeof p.passesSuccessful === 'number' ? p.passesSuccessful : dbMatch.passesOk;
+          dbMatch.passesTotal = p.passesTotal != null ? p.passesTotal : dbMatch.passesTotal;
+          usedExisting.add(dbMatch);
+          result.push(dbMatch);
+        } else {
+          // New player from parsed data
+          result.push({
+            name: p.displayName,
+            playerId: isOwn ? findPlayerByAbbrevName(p.displayName)?.id || null : null,
+            goals: 0, assists: 0,
+            shots: p.shots || 0,
+            duelsWon: p.duelsWon || 0,
+            duelsTotal: p.duelsTotal,
+            passesOk: p.passesSuccessful || 0,
+            passesTotal: p.passesTotal,
+            rating: null, yellowCards: 0, yellowRedCards: 0, redyellowCards: 0, yellowRedCards: 0, redCards: 0, minutesPlayed: 0, isNew: false,
+          });
+        }
+      }
+
+      // Add manually added players (no DB match, no parsed stats) — only those not already used
+      for (const ex of existing) {
+        if (!ex.playerId && !usedExisting.has(ex)) {
+          result.push(ex);
+        }
+      }
+
+      return result;
+    };
+
+    statsStage2Own = keepExistingDB(statsStage2Own, parsed.own, true);
+    statsStage2Opp = keepExistingDB(statsStage2Opp, parsed.opp, false);
+
+    renderStatsStage2();
+    document.getElementById("match-stats-stage1").style.display = "none";
+    document.getElementById("match-stats-stage2").style.display = "block";
+  } catch (err) {
+    setStatus(`Parse-Fehler: ${err.message}`, "error");
+  }
+}
+
+/** Find a DB player matching an abbreviated name like "D. Prpic" */
+function findPlayerByAbbrevName(abbrev) {
+  const parts = abbrev.split(/\s+/);
+  if (parts.length < 1) return null;
+  const lastName = parts[parts.length - 1].toLowerCase();
+  const candidates = (state.players || []).filter(p => p.lastName && p.lastName.toLowerCase() === lastName);
+  if (candidates.length === 1) return candidates[0];
+  if (candidates.length > 1) {
+    const firstInit = parts[0].replace(/\./g, "").toLowerCase();
+    const byInit = candidates.filter(p => p.firstName && p.firstName.toLowerCase().startsWith(firstInit));
+    if (byInit.length === 1) return byInit[0];
+    return candidates[0];
+  }
+  return null;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str || "";
+  return div.innerHTML;
+}
+
+function renderStatsStage2() {
+  renderStatsPlayerList("match-stats-own-list", statsStage2Own, "own");
+  renderStatsPlayerList("match-stats-opp-list", statsStage2Opp, "opp");
+}
+
+function renderStatsPlayerList(containerId, players, team) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  if (players.length === 0) {
+    container.innerHTML = '<p style="color:var(--muted);">Keine Spieler erfasst.</p>';
+    return;
+  }
+
+  let html = '<table class="players-table" style="font-size:10px;line-height:1.2;"><thead><tr><th>Spieler</th><th>T</th><th>V</th><th>Schüsse</th><th>Zweikämpfe</th><th>Pässe</th><th>🟨</th><th>Min.</th><th>Note</th><th></th></tr></thead><tbody>';
+  for (let i = 0; i < players.length; i++) {
+    const p = players[i];
+    const duelStr = p.duelsTotal != null ? `${p.duelsWon}/${p.duelsTotal}` : (p.duelsWon || "—");
+    const passStr = p.passesTotal != null ? `${p.passesOk}/${p.passesTotal}` : (p.passesOk || "—");
+    const ratingStr = p.rating != null ? p.rating : "";
+    const matchClass = p.playerId ? ' style="color:var(--success);"' : ' style="color:var(--warning);"';
+
+    const cards = p.cards || 0;
+    const yellow = p.yellowCards || (cards & 1) || 0;
+    const yellowRed = p.yellowRedCards || (cards & 2 ? 1 : 0) || 0;
+    const red = p.redCards || (cards & 4 ? 1 : 0) || 0;
+    const cardsStr = `${yellow ? '🟨' : ''}${yellowRed ? '🟨🟥' : ''}${red ? '🟥' : ''}`;
+
+    html += `<tr style="height:22px;">
+      <td${matchClass} style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+        <span style="cursor:pointer;font-size:10px;" onclick="editPlayerDetails('${team}',${i})" title="Klick zum Bearbeiten">${escapeHtml(p.name)}${p.playerId ? ' ✓' : ' ⚠️'}</span>
+      </td>
+      <td><input type="text" inputmode="numeric" value="${p.goals || 0}" style="width:28px;text-align:center;padding:1px 2px;font-size:10px;" onchange="updateStatsStage2('${team}',${i},'goals',this.value)"/></td>
+      <td><input type="text" inputmode="numeric" value="${p.assists || 0}" style="width:28px;text-align:center;padding:1px 2px;font-size:10px;" onchange="updateStatsStage2('${team}',${i},'assists',this.value)"/></td>
+      <td><input type="text" inputmode="numeric" value="${p.shots || 0}" style="width:36px;text-align:center;padding:1px 2px;font-size:10px;" onchange="updateStatsStage2('${team}',${i},'shots',this.value)"/></td>
+      <td><input type="text" value="${duelStr}" style="width:48px;padding:1px 2px;font-size:10px;" onchange="updateStatsStage2Frac('${team}',${i},'duels',this.value)"/></td>
+      <td><input type="text" value="${passStr}" style="width:48px;padding:1px 2px;font-size:10px;" onchange="updateStatsStage2Frac('${team}',${i},'passes',this.value)"/></td>
+      <td style="text-align:center;font-size:13px;cursor:pointer;padding:0;" onclick="cycleCard('${team}',${i},0)" title="Klick: Gelb / Gelb-Rot / Rot">${cardsStr || '—'}</td>
+      <td><input type="text" inputmode="numeric" value="${p.minutesPlayed || ''}" placeholder="90" style="width:38px;text-align:center;padding:1px 2px;font-size:10px;" onchange="updateStatsStage2('${team}',${i},'minutesPlayed',this.value)"/></td>
+      <td><input type="text" inputmode="decimal" value="${ratingStr}" placeholder="1,0" style="width:40px;text-align:center;padding:1px 2px;font-size:10px;" onchange="updateStatsStage2Rating('${team}',${i},this.value)"/></td>
+      <td><button class="btn-small btn-danger" onclick="removeStatsPlayer('${team}',${i})" style="font-size:9px;padding:0 4px;line-height:1.4;">✕</button></td>
+    </tr>`;
+  }
+  html += '</tbody></table>';
+
+  const max = 16;
+  const count = players.length;
+  html += `<p style="font-size:10px;color:var(--muted);margin-top:4px;">${count}/${max} Spieler</p>`;
+  container.innerHTML = html;
+}
+
+function updateStatsStage2(team, idx, field, value) {
+  const arr = team === "own" ? statsStage2Own : statsStage2Opp;
+  if (idx >= 0 && idx < arr.length) {
+    const num = parseInt(String(value).replace(",", ".").replace(/[^0-9]/g, ""), 10);
+    arr[idx][field] = isNaN(num) ? 0 : num;
+  }
+}
+
+function updateStatsStage2Rating(team, idx, value) {
+  const arr = team === "own" ? statsStage2Own : statsStage2Opp;
+  if (idx < 0 || idx >= arr.length) return;
+  if (value === "" || value === null || value === undefined) {
+    arr[idx].rating = null;
+    return;
+  }
+  // Replace comma with dot for European decimal numbers (1,5 → 1.5)
+  let num = parseFloat(String(value).replace(",", "."));
+  if (isNaN(num)) return;
+  num = Math.max(1.0, Math.min(6.0, num));
+  arr[idx].rating = Math.round(num * 10) / 10; // round to 1 decimal
+}
+
+function updateStatsStage2Frac(team, idx, field, value) {
+  const arr = team === "own" ? statsStage2Own : statsStage2Opp;
+  if (idx < 0 || idx >= arr.length) return;
+  const clean = String(value).replace(",", "."); // handle German decimal comma
+  const match = clean.match(/^(\d+)\s*\/\s*(\d+)$/);
+  if (match) {
+    if (field === "duels") {
+      arr[idx].duelsWon = parseInt(match[1]);
+      arr[idx].duelsTotal = parseInt(match[2]);
+    } else {
+      arr[idx].passesOk = parseInt(match[1]);
+      arr[idx].passesTotal = parseInt(match[2]);
+    }
+  }
+}
+
+function removeStatsPlayer(team, idx) {
+  const arr = team === "own" ? statsStage2Own : statsStage2Opp;
+  if (idx >= 0 && idx < arr.length) arr.splice(idx, 1);
+  renderStatsStage2();
+}
+
+/** Toggle card columns: 0=yellow, 1=yellowRed, 2=red */
+function cycleCard(team, idx, bit) {
+  const arr = team === "own" ? statsStage2Own : statsStage2Opp;
+  if (idx < 0 || idx >= arr.length) return;
+  const fields = ["yellowCards", "yellowRedCards", "redCards"];
+  const field = fields[bit];
+  if (field) {
+    arr[idx][field] = (arr[idx][field] || 0) ? 0 : 1;
+  }
+  renderStatsStage2();
+}
+
+/** Edit player name/details — opens player-match-modal for both teams */
+function editPlayerDetails(team, idx) {
+  const arr = team === "own" ? statsStage2Own : statsStage2Opp;
+  if (idx < 0 || idx >= arr.length) return;
+  // Always open the player-match-modal — for own team to select DB player,
+  // for opponent to enter name + position + WSC-ID
+  openPlayerMatchForStats(team, idx);
+}
+
+/** Add a player who isn't in the stats text */
+function addManualPlayer(team) {
+  const arr = team === "own" ? statsStage2Own : statsStage2Opp;
+  if (arr.length >= 16) { setStatus("Maximal 16 Spieler pro Team", "error"); return; }
+
+  pendingPlayerAddTeam = team;
+  // For both teams: open the player-match-modal
+  // Own team: select from DB players
+  // Opponent: enter custom name with position + WSC-ID
+  openPlayerMatchForStats(team, arr.length);
+}
+
+/** Open player-match-modal — left side DB search, right side full create form */
+function openPlayerMatchForStats(team, idx) {
+  const arr = team === "own" ? statsStage2Own : statsStage2Opp;
+  const existing = (idx >= 0 && idx < arr.length) ? arr[idx] : null;
+
+  document.getElementById("player-match-info").textContent =
+    existing ? `Ordne "${existing.name}" einem DB-Spieler zu oder lege ihn neu an:` : "Wähle einen DB-Spieler oder lege einen neuen an:";
+
+  window._playerMatchStatsCtx = { team, idx };
+
+  // Populate position select
+  const posSelect = document.getElementById("player-match-custom-pos");
+  const hp2Select = document.getElementById("player-match-custom-hp2");
+  const np1Select = document.getElementById("player-match-custom-np1");
+  if (posSelect) {
+    posSelect.innerHTML = '<option value="">-</option>' + POSITIONS.map(p => `<option value="${p}">${p}</option>`).join("");
+  }
+  if (hp2Select) {
+    hp2Select.innerHTML = '<option value="">- Keine -</option>' + POSITIONS.map(p => `<option value="${p}">${p}</option>`).join("");
+  }
+  if (np1Select) {
+    np1Select.innerHTML = '<option value="">- Keine -</option>' + POSITIONS.map(p => `<option value="${p}">${p}</option>`).join("");
+  }
+
+  // Clear & pre-fill custom form
+  document.getElementById("player-match-custom-first").value = "";
+  document.getElementById("player-match-custom-last").value = "";
+  if (posSelect) posSelect.value = "";
+  document.getElementById("player-match-custom-wsc").value = "";
+  document.getElementById("player-match-custom-birth").value = "";
+  document.getElementById("player-match-custom-nat1").value = "";
+  document.getElementById("player-match-custom-nat1-id").value = "";
+  document.getElementById("player-match-custom-nat2").value = "";
+  document.getElementById("player-match-custom-nat2-id").value = "";
+  document.getElementById("player-match-custom-mv").value = "";
+  if (hp2Select) hp2Select.value = "";
+  if (np1Select) np1Select.value = "";
+
+  if (existing) {
+    const nameParts = existing.name.split(/\s+/);
+    const lastName = nameParts.length > 1 ? nameParts.pop() : existing.name;
+    const firstName = nameParts.join(" ");
+    document.getElementById("player-match-custom-last").value = lastName || "";
+    document.getElementById("player-match-custom-first").value = firstName || "";
+    // Try to extract position from display name like "[IV]"
+    const posMatch = existing.name.match(/\[(\w+)\]/);
+    if (posMatch && posSelect) posSelect.value = posMatch[1];
+  }
+
+  // Fill DB search list
+  filterPlayerMatch();
+  openModal("player-match-modal");
+}
+
+/** Filter DB player list by last name */
+function filterPlayerMatch() {
+  const search = document.getElementById("player-match-search").value.toLowerCase().trim();
+  const tbody = document.getElementById("player-match-list");
+  const players = state.players || [];
+  const filtered = search
+    ? players.filter(p => (p.lastName || "").toLowerCase().includes(search))
+    : players.slice(0, 20);
+  tbody.innerHTML = filtered.slice(0, 30).map(p => `
+    <tr>
+      <td>${p.firstName} ${p.lastName}${p.wscPlayerId ? ' [WSC:' + p.wscPlayerId + ']' : ''}</td>
+      <td>${p.mainPosition1 || "?"}</td>
+      <td><button class="btn-small" onclick="selectPlayerMatchForStats('${p.id}')">✓</button></td>
+    </tr>`).join("");
+}
+
+/** Select an existing DB player from the left list */
+function selectPlayerMatchForStats(playerId) {
+  const ctx = window._playerMatchStatsCtx;
+  if (!ctx) return;
+
+  // Find player in state
+  const player = (state.players || []).find(p => p.id === playerId);
+  if (!player) return;
+
+  const arr = ctx.team === "own" ? statsStage2Own : statsStage2Opp;
+  const fullName = `${player.firstName} ${player.lastName}`;
+
+  if (ctx.idx >= 0 && ctx.idx < arr.length) {
+    arr[ctx.idx].playerId = playerId;
+    arr[ctx.idx].name = fullName;
+  } else {
+    arr.push({ name: fullName, playerId, goals: 0, assists: 0, shots: 0, duelsWon: 0, duelsTotal: null, passesOk: 0, passesTotal: null, rating: null, yellowCards: 0, yellowRedCards: 0, redCards: 0, minutesPlayed: 0, isNew: false });
+  }
+
+  closeModal("player-match-modal");
+  renderStatsStage2();
+}
+
+/** Create a NEW player in DB from the right form, then link to stats */
+async function confirmPlayerMatchForStats() {
+  const ctx = window._playerMatchStatsCtx;
+  if (!ctx) { closeModal("player-match-modal"); return; }
+
+  const firstName = document.getElementById("player-match-custom-first")?.value?.trim() || "";
+  const lastName = document.getElementById("player-match-custom-last")?.value?.trim() || "";
+  const pos = document.getElementById("player-match-custom-pos")?.value || "";
+  const wscId = Number(document.getElementById("player-match-custom-wsc")?.value) || null;
+  const birthDate = document.getElementById("player-match-custom-birth")?.value || "";
+  const nat1Id = document.getElementById("player-match-custom-nat1-id")?.value || null;
+  const nat2Id = document.getElementById("player-match-custom-nat2-id")?.value || null;
+  const mv = readMoneyInput("player-match-custom-mv");
+  const hp2 = document.getElementById("player-match-custom-hp2")?.value || null;
+  const np1 = document.getElementById("player-match-custom-np1")?.value || null;
+
+  if (!firstName || !lastName || !pos) {
+    setStatus("Vorname, Nachname und Position sind Pflicht", "error");
+    return;
+  }
+
+  let playerId = null;
+  let fullName = `${firstName} ${lastName}`;
+  const team = ctx.team; // 'own' or 'opp'
+
+  // For own-team players: check existing in DB by WSC-ID or name+birthDate
+  if (team === "own") {
+    try {
+      const duplicate = await window.wsch.findDuplicatePlayer({
+        clubId: state.activeClubId,
+        wscPlayerId: wscId,
+        firstName, lastName, birthDate
+      });
+      if (duplicate) {
+        playerId = duplicate.id;
+        fullName = `${duplicate.firstName} ${duplicate.lastName}`;
+        setStatus("Spieler existiert bereits — wird verknüpft", "success");
+      }
+    } catch (_) { /* ignore */ }
+  }
+
+  // Create new player if not found. For opponent players, use the game's opponent team as clubId
+  if (!playerId) {
+    try {
+      const purchaseDate = new Date().toISOString().split("T")[0];
+      // Get opponent team ID from the game for opponent players
+      let clubId = state.activeClubId;
+      if (team === "opp") {
+        try {
+          const games = await window.wsch.getGamesWithResults(state.activeClubId);
+          const game = games.find(g => g.id === pendingMatchStatsGameId);
+          clubId = game?.opponentTeamId || ""; // use opponent team ID as clubId
+        } catch (_) { clubId = ""; }
+      }
+      const created = await window.wsch.createPlayer({
+        clubId,
+        firstName, lastName, birthDate: birthDate || purchaseDate,
+        purchaseDate,
+        marketValue: mv || 0,
+        purchasePrice: 0,
+        mainPosition1: pos,
+        mainPosition2: hp2,
+        sidePosition1: np1,
+        wasUnemployed: false,
+        wscPlayerId: wscId,
+      });
+      playerId = created?.id;
+      // Save nationalities
+      const natIds = [nat1Id, nat2Id].filter(Boolean);
+      if (natIds.length > 0 && playerId) {
+        try { await window.wsch.setPlayerNationalities({ playerId, countryIds: natIds }); } catch (_) {}
+      }
+      setStatus(`Spieler "${fullName}" angelegt`, "success");
+    } catch (err) {
+      setStatus(`Fehler beim Anlegen: ${err.message}`, "error");
+    }
+  }
+
+  // Update stats entry
+  const arr = team === "own" ? statsStage2Own : statsStage2Opp;
+  if (ctx.idx >= 0 && ctx.idx < arr.length) {
+    arr[ctx.idx].playerId = playerId;
+    arr[ctx.idx].name = fullName;
+  } else {
+    arr.push({ name: fullName, playerId, goals: 0, assists: 0, shots: 0, duelsWon: 0, duelsTotal: null, passesOk: 0, passesTotal: null, rating: null, yellowCards: 0, yellowRedCards: 0, redCards: 0, minutesPlayed: 0, isNew: false });
+  }
+
+  // Reload players to include newly created one
+  if (playerId && team === "own") {
+    try { await loadClubData(); } catch (_) {}
+  }
+
+  closeModal("player-match-modal");
+  renderStatsStage2();
+}
+
+function filterPlayerMatch() {
+  const search = document.getElementById("player-match-search").value.toLowerCase();
+  const tbody = document.getElementById("player-match-list");
+  const players = state.players || [];
+  const filtered = search
+    ? players.filter(p => `${p.firstName} ${p.lastName}`.toLowerCase().includes(search))
+    : players;
+  tbody.innerHTML = filtered.slice(0, 30).map(p => `
+    <tr>
+      <td>${p.firstName} ${p.lastName}${p.wscPlayerId ? ' [WSC:' + p.wscPlayerId + ']' : ''}</td>
+      <td>${p.mainPosition1 || "?"}</td>
+      <td>${formatCurrency(p.marketValue)}</td>
+      <td><button class="btn-small" onclick="selectPlayerMatchForStats('${p.id}', '${escapeHtml(p.firstName + ' ' + p.lastName)}')">✓</button></td>
+    </tr>`).join("");
+}
+
+async function saveMatchStats() {
+  const gameId = pendingMatchStatsGameId;
+  if (!gameId) return;
+
+  try {
+    let saved = 0;
+    for (const p of statsStage2Own) {
+      await window.wsch.upsertGameStat({
+        gameId, playerId: p.playerId || null, isOpponent: false,
+        opponentPlayerName: p.playerId ? null : p.name,
+        goals: p.goals || 0, assists: p.assists || 0,
+        shots: p.shots || 0, yellowCards: p.yellowCards, yellowRedCards: p.yellowRedCards, redCards: p.redCards || 0, minutesPlayed: p.minutesPlayed || 0,
+        duelsWon: p.duelsWon, duelsTotal: p.duelsTotal,
+        successfulPasses: p.passesOk, passesTotal: p.passesTotal,
+        rating: p.rating,
+      });
+      saved++;
+    }
+    for (const p of statsStage2Opp) {
+      await window.wsch.upsertGameStat({
+        gameId, playerId: p.playerId || null, isOpponent: true,
+        opponentPlayerName: p.playerId ? null : p.name,
+        goals: p.goals || 0, assists: p.assists || 0,
+        shots: p.shots || 0, yellowCards: p.yellowCards, yellowRedCards: p.yellowRedCards, redCards: p.redCards || 0, minutesPlayed: p.minutesPlayed || 0,
+        duelsWon: p.duelsWon, duelsTotal: p.duelsTotal,
+        successfulPasses: p.passesOk, passesTotal: p.passesTotal,
+        rating: p.rating,
+      });
+      saved++;
+    }
+    closeModal("match-stats-modal");
+    pendingMatchStatsGameId = null;
+    setStatus(`${saved} Statistiken gespeichert`, "success");
+  } catch (err) {
+    setStatus(`Fehler: ${err.message}`, "error");
+  }
+}
+
+// ============================================================================
+// COUNTRY AUTOCOMPLETE
+// ============================================================================
+
+async function searchCountry(inputId) {
+  const input = document.getElementById(inputId);
+  const listId = inputId + "-list";
+  const list = document.getElementById(listId);
+  if (!input || !list) return;
+
+  const query = input.value.trim();
+  if (query.length < 2) {
+    list.classList.remove("is-visible");
+    return;
+  }
+
+  try {
+    const results = await window.wsch.searchCountries(query);
+    if (!results || results.length === 0) {
+      list.innerHTML = '<li class="no-results">Keine Länder gefunden</li>';
+      list.classList.add("is-visible");
+      return;
+    }
+
+    list.innerHTML = results.map(c => `
+      <li onclick="selectCountry('${inputId}', '${c.id}', '${escapeHtml(c.iso3 + ' ' + c.nameDe)}')">
+        <span>${c.iso3} — ${c.nameDe}</span>
+        ${c.euCountry ? '<span class="club-country">EU</span>' : ''}
+      </li>`).join("");
+    list.classList.add("is-visible");
+  } catch (_) {
+    list.classList.remove("is-visible");
+  }
+}
+
+function selectCountry(inputId, countryId, displayText) {
+  const input = document.getElementById(inputId);
+  const hiddenId = inputId + "-id";
+  const hidden = document.getElementById(hiddenId);
+  const listId = inputId + "-list";
+  const list = document.getElementById(listId);
+
+  if (input) input.value = displayText;
+  if (hidden) hidden.value = countryId;
+  if (list) list.classList.remove("is-visible");
+}
+
+// Close autocomplete dropdowns on outside click
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".autocomplete-wrapper")) {
+    document.querySelectorAll(".autocomplete-list").forEach(l => {
+      l.classList.remove("is-visible");
+    });
+  }
+});
+
+

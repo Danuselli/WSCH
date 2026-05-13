@@ -39,7 +39,7 @@ contextBridge.exposeInMainWorld("wsch", {
   // Games
   createGame: (payload: any) => ipcRenderer.invoke("games:create", payload),
   getGamesBySeason: (seasonId: string) => ipcRenderer.invoke("games:get-by-season", seasonId),
-  getGamesByClub: (clubId: string) => ipcRenderer.invoke("games:get-by-club", clubId),
+  getGamesByClub: (clubId: string, teamType?: string) => ipcRenderer.invoke("games:get-by-club", clubId, teamType),
   deleteGame: (gameId: string) => ipcRenderer.invoke("games:delete", gameId),
 
   // Game Stats
@@ -47,7 +47,7 @@ contextBridge.exposeInMainWorld("wsch", {
   getGameStatsByGame: (gameId: string) => ipcRenderer.invoke("game-stats:get-by-game", gameId),
   getGameStatsByPlayer: (playerId: string) => ipcRenderer.invoke("game-stats:get-by-player", playerId),
   getGameStatsWithNames: (gameId: string) => ipcRenderer.invoke("game-stats:get-with-names", gameId),
-  getScoutingStats: (clubId: string) => ipcRenderer.invoke("game-stats:scouting", clubId),
+  getScoutingStats: (payload: { clubId: string; position?: string; minGames?: number }) => ipcRenderer.invoke("game-stats:scouting", payload),
 
   // Analytics
   getPromotionEligible: (clubId: string) => ipcRenderer.invoke("analytics:promotion-eligible", clubId),
@@ -72,7 +72,26 @@ contextBridge.exposeInMainWorld("wsch", {
   endLoan: (loanId: string) => ipcRenderer.invoke("loans:end", loanId),
   recallLoan: (loanId: string) => ipcRenderer.invoke("loans:recall", loanId),
 
+  // Countries
+  searchCountries: (query: string) => ipcRenderer.invoke("countries:search", query),
+  getCountryById: (countryId: string) => ipcRenderer.invoke("countries:get-by-id", countryId),
+  getAllCountries: () => ipcRenderer.invoke("countries:get-all"),
+  getPlayerNationalities: (playerId: string) => ipcRenderer.invoke("players:get-nationalities", playerId),
+  setPlayerNationalities: (payload: { playerId: string; countryIds: string[] }) => ipcRenderer.invoke("players:set-nationalities", payload),
+
   // Settings / Formations
   saveFormations: (payload: { clubId: string; formations: string }) => ipcRenderer.invoke("settings:save-formations", payload),
   getFormations: (clubId: string) => ipcRenderer.invoke("settings:get-formations", clubId),
+
+  // Match Import & Enhanced Stats
+  parseSchedule: (payload: { text: string; continentalCompetition?: string }) => ipcRenderer.invoke("match-import:parse", payload),
+  parseYouthSchedule: (payload: { text: string; leagueNumber: number }) => ipcRenderer.invoke("match-import:parse-youth", payload),
+  importMatches: (payload: { clubId: string; matches: any[]; continentalCompetition?: string; overwriteExisting?: boolean }) => ipcRenderer.invoke("match-import:import", payload),
+  getGamesWithResults: (clubId: string) => ipcRenderer.invoke("games:get-with-results", clubId),
+  updateGameResult: (payload: { gameId: string; resultHome: number; resultAway: number; resultNote?: string | null }) => ipcRenderer.invoke("games:update-result", payload),
+  updateGameCompetition: (payload: { gameId: string; competition: string }) => ipcRenderer.invoke("games:update-competition", payload),
+  getMatchStats: (gameId: string) => ipcRenderer.invoke("game-stats:get-match-stats", gameId),
+  upsertGameStat: (payload: any) => ipcRenderer.invoke("game-stats:upsert", payload),
+  deleteGameStat: (statId: string) => ipcRenderer.invoke("game-stats:delete", statId),
+  parseStatsText: (payload: any) => ipcRenderer.invoke("game-stats:parse-text", payload),
 });

@@ -18,13 +18,19 @@ export function registerGameHandlers(): void {
         gameDate: string;
         gameType: string;
         opponentName?: string;
+        opponentTeamId?: string | null;
+        teamType?: string;
         competition?: string;
+        matchday?: string | null;
       }
     ) => {
       const gameDate = payload.gameDate.trim();
       const gameType = payload.gameType.trim();
       const opponentName = (payload.opponentName || "").trim();
+      const opponentTeamId = payload.opponentTeamId || null;
       const competition = (payload.competition || "").trim();
+      const matchday = (payload.matchday || null) as string | null;
+      const teamType = payload.teamType || "first";
 
       if (!gameDate || !gameType) {
         throw new Error("Game date and type are required.");
@@ -38,10 +44,10 @@ export function registerGameHandlers(): void {
       const createdAt = new Date().toISOString();
 
       const stmt = db.prepare(
-        `INSERT INTO games (id, clubId, seasonId, gameDate, gameType, competition, opponentName, createdAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO games (id, clubId, seasonId, gameDate, gameType, competition, opponentName, opponentTeamId, matchday, teamType, createdAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
-      stmt.run(id, payload.clubId, payload.seasonId, gameDate, gameType, competition || null, opponentName || null, createdAt);
+      stmt.run(id, payload.clubId, payload.seasonId, gameDate, gameType, competition || null, opponentName || null, opponentTeamId, matchday, teamType, createdAt);
 
       return {
         id,
@@ -159,13 +165,15 @@ export function registerGameHandlers(): void {
     }
   );
 
-  // Get all games for a club (across seasons)
-  ipcMain.handle("games:get-by-club", (_event, clubId: string) => {
+  // Get all games for a club (across seasons), optionally filtered by team type
+  ipcMain.handle("games:get-by-club", (_event, clubId: string, teamType?: string) => {
+    const typeFilter = teamType ? `AND g.teamType = '${teamType}'` : "";
     const rows = db.prepare(
       `SELECT g.id, g.clubId, g.seasonId, g.gameDate, g.gameType, g.competition, g.opponentTeamId, g.opponentName,
+        g.resultHome, g.resultAway, g.tactic, g.formation, g.attendance, g.matchday,
         s.name as seasonName, g.createdAt
       FROM games g LEFT JOIN seasons s ON g.seasonId = s.id
-      WHERE g.clubId = ? ORDER BY g.gameDate DESC`
+      WHERE g.clubId = ? ${typeFilter} ORDER BY g.gameDate DESC`
     ).all(clubId);
     return rows;
   });
@@ -181,7 +189,8 @@ export function registerGameHandlers(): void {
   ipcMain.handle("game-stats:get-with-names", (_event, gameId: string) => {
     const rows = db.prepare(
       `SELECT gs.id, gs.playerId, gs.gameId, gs.rating, gs.goals, gs.assists,
-        gs.substitutionIn, gs.substitutionOut, gs.createdAt,
+        gs.shots, gs.substitutionIn, gs.substitutionOut, gs.duelsWon, gs.successfulPasses,
+        gs.isOpponent, gs.opponentPlayerName, gs.createdAt,
         p.firstName, p.lastName
       FROM gameStats gs LEFT JOIN players p ON gs.playerId = p.id
       WHERE gs.gameId = ? ORDER BY gs.createdAt`
@@ -189,17 +198,29 @@ export function registerGameHandlers(): void {
     return rows;
   });
 
-  // Get aggregated scouting stats per player for a club
-  ipcMain.handle("game-stats:scouting", (_event, clubId: string) => {
+  // Get aggregated scouting stats — all players (own + opponents), filterable
+  ipcMain.handle("game-stats:scouting", (_event, payload: { clubId: string; position?: string; minGames?: number }) => {
+    const posFilter = payload.position
+      ? `AND (p.mainPosition1 = '${payload.position}' OR p.mainPosition2 = '${payload.position}' OR p.sidePosition1 = '${payload.position}' OR p.sidePosition2 = '${payload.position}')`
+      : "";
+    const minGames = payload.minGames || 0;
     const rows = db.prepare(
-      `SELECT p.id as playerId, p.firstName, p.lastName, p.marketValue, p.mainPosition1,
+      `SELECT p.id as playerId, p.firstName, p.lastName, p.marketValue,
+        p.mainPosition1, p.mainPosition2, p.sidePosition1, p.sidePosition2, p.clubId,
         COUNT(gs.id) as games, SUM(gs.goals) as totalGoals, SUM(gs.assists) as totalAssists,
-        ROUND(AVG(gs.rating), 1) as avgRating
+        SUM(gs.shots) as totalShots, SUM(gs.duelsWon) as totalDuelsWon,
+        SUM(gs.duelsTotal) as totalDuelsTotal, SUM(gs.successfulPasses) as totalPassesOk,
+        SUM(gs.passesTotal) as totalPassesTotal, ROUND(AVG(gs.rating), 1) as avgRating,
+        SUM(gs.yellowCards) as totalYellowCards, SUM(gs.yellowRedCards) as totalYellowRedCards,
+        SUM(gs.redCards) as totalRedCards, SUM(gs.minutesPlayed) as totalMinutesPlayed
       FROM players p
-      LEFT JOIN gameStats gs ON p.id = gs.playerId
-      WHERE p.clubId = ? AND p.deletedAt IS NULL
-      GROUP BY p.id ORDER BY avgRating DESC, totalGoals DESC`
-    ).all(clubId);
+      INNER JOIN gameStats gs ON p.id = gs.playerId
+      WHERE p.deletedAt IS NULL ${posFilter}
+      GROUP BY p.id
+      HAVING games >= ${minGames}
+      ORDER BY avgRating DESC, totalGoals DESC
+      LIMIT 50`
+    ).all();
     return rows;
   });
 }

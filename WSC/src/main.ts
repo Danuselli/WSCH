@@ -9,6 +9,8 @@ import { registerGameHandlers } from "./handlers/games";
 import { registerAnalyticsHandlers } from "./handlers/analytics";
 import { registerTeamHandlers } from "./handlers/teams";
 import { registerLoanHandlers } from "./handlers/loans";
+import { registerMatchImportHandlers } from "./handlers/match-import";
+import { registerCountryHandlers } from "./handlers/countries";
 
 function createMainWindow(): void {
   const win = new BrowserWindow({
@@ -52,6 +54,8 @@ app.whenReady().then(async () => {
   registerAnalyticsHandlers();
   registerTeamHandlers();
   registerLoanHandlers();
+  registerMatchImportHandlers();
+  registerCountryHandlers();
   createMainWindow();
 
   app.on("activate", () => {

@@ -1,0 +1,12 @@
+Merged: 11 players
+  F. Amuzu | shots:1 duels:0/4 passes:3/5
+  E. Baum | shots:0 duels:6/9 passes:3/5
+  M. Bidstrup | shots:2 duels:6/11 passes:5/7
+  T. Bulut | shots:0 duels:4/5 passes:3/3
+  O. Campos | shots:0 duels:1/7 passes:5/6
+  R. Del Castillo | shots:2 duels:2/4 passes:1/2
+  D. Prpic | shots:0 duels:5/9 passes:3/3
+  R. Rangel | shots:0 duels:0/null passes:1/4
+  M. Shaparenko | shots:2 duels:2/4 passes:2/3
+  J. Simões | shots:0 duels:8/17 passes:6/9
+  V. Vanat | shots:2 duels:3/4 passes:8/8

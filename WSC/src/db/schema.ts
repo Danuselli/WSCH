@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS clubs (
 -- Players (all player attributes)
 CREATE TABLE IF NOT EXISTS players (
   id TEXT PRIMARY KEY,
-  clubId TEXT NOT NULL,
+  clubId TEXT NOT NULL DEFAULT '',
   firstName TEXT NOT NULL,
   lastName TEXT NOT NULL,
   birthDate TEXT NOT NULL,
@@ -60,6 +60,14 @@ CREATE TABLE IF NOT EXISTS games (
   competition TEXT DEFAULT NULL,
   opponentTeamId TEXT,
   opponentName TEXT,
+  resultHome INTEGER,
+  resultAway INTEGER,
+  tactic TEXT,
+  formation TEXT,
+  attendance INTEGER,
+  matchday TEXT,
+  teamType TEXT DEFAULT 'first',
+  sourceFile TEXT,
   createdAt TEXT NOT NULL,
   FOREIGN KEY (clubId) REFERENCES clubs(id),
   FOREIGN KEY (seasonId) REFERENCES seasons(id),
@@ -74,8 +82,20 @@ CREATE TABLE IF NOT EXISTS gameStats (
   rating REAL,
   goals INTEGER,
   assists INTEGER,
+  shots INTEGER DEFAULT 0,
   substitutionIn INTEGER,
   substitutionOut INTEGER,
+  duelsWon INTEGER DEFAULT 0,
+  duelsTotal INTEGER DEFAULT 0,
+  successfulPasses INTEGER DEFAULT 0,
+  passesTotal INTEGER DEFAULT 0,
+  isOpponent INTEGER DEFAULT 0,
+  opponentPlayerName TEXT,
+  cards INTEGER DEFAULT 0,
+  yellowCards INTEGER DEFAULT 0,
+  yellowRedCards INTEGER DEFAULT 0,
+  redCards INTEGER DEFAULT 0,
+  minutesPlayed INTEGER DEFAULT 0,
   createdAt TEXT NOT NULL,
   FOREIGN KEY (playerId) REFERENCES players(id),
   FOREIGN KEY (gameId) REFERENCES games(id)
@@ -129,4 +149,35 @@ CREATE INDEX IF NOT EXISTS idx_teams_country ON teams(country);
 CREATE INDEX IF NOT EXISTS idx_teams_name ON teams(name);
 CREATE INDEX IF NOT EXISTS idx_loans_playerId ON loans(playerId);
 CREATE INDEX IF NOT EXISTS idx_loans_clubId ON loans(clubId);
+
+-- Countries (for player nationalities)
+CREATE TABLE IF NOT EXISTS countries (
+  id TEXT PRIMARY KEY,
+  iso2 TEXT NOT NULL,
+  iso3 TEXT NOT NULL,
+  iocCode TEXT,
+  fifaCode TEXT,
+  unCode INTEGER,
+  nameDe TEXT NOT NULL,
+  nameEn TEXT NOT NULL,
+  continentId INTEGER,
+  euCountry INTEGER DEFAULT 0,
+  adjectiveDe TEXT,
+  createdAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_countries_iso3 ON countries(iso3);
+CREATE INDEX IF NOT EXISTS idx_countries_nameDe ON countries(nameDe);
+
+-- Player nationalities (many-to-many, max 2 per player)
+CREATE TABLE IF NOT EXISTS playerNationalities (
+  id TEXT PRIMARY KEY,
+  playerId TEXT NOT NULL,
+  countryId TEXT NOT NULL,
+  sortOrder INTEGER DEFAULT 0,
+  createdAt TEXT NOT NULL,
+  FOREIGN KEY (playerId) REFERENCES players(id),
+  FOREIGN KEY (countryId) REFERENCES countries(id)
+);
+CREATE INDEX IF NOT EXISTS idx_playernat_playerId ON playerNationalities(playerId);
+CREATE INDEX IF NOT EXISTS idx_playernat_countryId ON playerNationalities(countryId);
 `;

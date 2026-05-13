@@ -1,29 +1,27 @@
 # WSC Helper Tool — Offene Todos
 
-## Erledigt (Session 2026-05-08)
-- [x] Leih-System: Spieler ausleihen (max 5), nur Erste Mannschaft, Auto-Expiry +1 Saison
-- [x] Leih-System: Spieler verleihen (max 8), Auto-Rückkehr +1 Saison, Rückberufung
-- [x] Loans-Tab mit Listen, Formularen, Beenden/Zurückberufen-Buttons
-- [x] Query-Filter: Geliehene nur in Erste Mannschaft, Verliehene ausgeblendet
-
-## Erledigt (Session 2026-05-07)
-- [x] Verein-Autovervollständigung aus Teams-DB (statt Hardcoded-Liste)
-- [x] DB-Pfad-Fix: import-teams.mjs schreibt jetzt nach `wsch` (nicht `wsc`)
-- [x] Vereins-Formationen persistent (settings.formations, save/load)
-- [x] Verein aufgeben: Mandant auflösen, Spieler/Stats bleiben in DB
-- [x] Spielereditor: alle Felder inkl. WSC-ID, Geburts-/Kaufdatum, Name, arbeitslos
-- [x] players:update-full Handler für komplette Spieler-Updates
-- [x] get-by-id gibt jetzt wscPlayerId zurück
-- [x] save-settings-btn Event-Listener nachgerüstet
-- [x] Kontostand-Sync: Konfiguration ↔ Kontoprognose bidirektional
-- [x] Gewinn/Verlust: column-index-Bug gefixt (.all() ohne Parameter)
-- [x] Duplikat-Prüfung: query-parameter Bug gefixt, prüft jetzt DB-weit
-- [x] update-existing: setzt jetzt auch clubId (Spieler-Vereinswechsel)
-- [x] 1.000er-Trennzeichen: alle Geld-Eingaben als money-input mit Formatierung
-- [x] Erste/Jugend-Query: assignedTeam hat Vorrang, korrekte Altersberechnung
-- [x] Kein ↓-Button für Spieler ≥22 (serverseitig + UI)
-- [x] Promotion-Prognose: nur Jugendspieler, kein Alters-Upperbound, kumulativ
-- [x] Projektion: „Aufsteiger"-Liste zeigt nur neue dieser Saison
+## Erledigt (Session 2026-05-13)
+- [x] Spielplan-Parser: Tab-getrenntes WSC-Format parsen (Datum, Runde, Taktik, Gegner, Ergebnis, Zuschauer)
+- [x] Automatische Wettbewerbserkennung: Meisterschaft/Cup/Europapokal/Playoff
+- [x] Spielplan-Import in Saison-Tab integriert (mit Parse-Vorschau, Overwrite)
+- [x] Jugend-Spielplan-Parser + Import in Jugendsaison-Tab (Jugendliga 1–6, Jugendcup)
+- [x] Pro-Spiel Wettbewerb-Änderung via Dropdown in Spiele-Tabelle
+- [x] Erweiterte Spielstatistiken: Torschüsse/Zweikämpfe/Pässe → Player-Liste mit Toren/Vorlagen/Schüssen/Karten/Note/Minuten (max 16)
+- [x] Player-Matching-Dialog mit Vorname/Nachname/Position/WSC-ID/Nationalität/Geburtsdatum/Marktwert
+- [x] Zuordnen erzeugt DB-Spieler (Gegner mit Gegner-Verein verknüpft)
+- [x] DB-Schema: games um Ergebnis/Taktik/Formation/Zuschauer/teamType erweitert
+- [x] DB-Schema: gameStats um duelsTotal/passesTotal/yellowCards/yellowRedCards/redCards/minutesPlayed/shots erweitert
+- [x] Länder-DB: 249 Länder mit ISO-Codes, Autocomplete per ISO3/Name
+- [x] Spieler-Nationalitäten: Bis zu 2 Staatszugehörigkeiten pro Spieler
+- [x] Scouting: Positions-Filter, Prozent-Filter (Zweikämpfe/Pässe), Top 15 + mind. 2 eigene
+- [x] Spiel-Ergebnis: Button für ungespielte Partien, danach Stats-Dialog
+- [x] Team-Trennung: teamType-Spalte für saubere Trennung Erste Mannschaft / Jugend
+- [x] Gegner-FK: Gegner automatisch mit Teams-Tabelle verknüpft
+- [x] Noten: Komma-Unterstützung, Bereich 1,0–6,0
+- [x] Kaderprognosen: Nur neue Aufsteiger grün markiert
+- [x] parseYouthSchedule(), games:update-competition Handler
+- [x] playerNationalities, countries Tabellen + Indizes
+- [x] import-countries.mjs Script
 
 ## Erledigt (Session 2026-05-06)
 - [x] Farbgebung HP2 & Nebenpositionen deutlich verstärkt (blau/gelb)
@@ -56,6 +54,17 @@
 - [x] Spieler in Mannschafts-Tabs, Formationsansicht, Multi-Position
 - [x] Promote/Demote, leere Spalten ausblenden, Pitch-Höhe dynamisch
 
+## Erledigt (Session 2026-05-11)
+- [x] Spielplan-Parser: Tab-getrenntes WSC-Format parsen (Datum, Runde, Taktik, Gegner, Ergebnis, Zuschauer)
+- [x] Automatische Wettbewerbserkennung: Meisterschaft/Cup/Europapokal
+- [x] Spielplan-Import in Saison-Tab integriert (mit Parse-Vorschau, Overwrite)
+- [x] Jugend-Spielplan-Parser + Import in Jugendsaison-Tab (Jugendliga 1–6, Jugendcup)
+- [x] Pro-Spiel Wettbewerb-Änderung via Dropdown in Spiele-Tabelle
+- [x] Erweiterte Spielstatistiken: Torschützen, gewonnene Zweikämpfe, erfolgreiche Pässe pro Team
+- [x] Player-Matching-Dialog: Abgleich abgekürzter Vornamen mit DB-Spielern
+- [x] DB-Schema: games um Ergebnis/Taktik/Formation/Zuschauer erweitert, gameStats um Zweikämpfe/Pässe/Gegner
+- [x] parseYouthSchedule(), games:update-competition Handler, wsch-api.js aktualisiert
+
 ## Kurzfristig
 - [ ] Tastatur-Shortcuts (Enter in Modals, Tab-Wechsel)
 - [ ] DB-Reset-Funktion (frische DB ohne Testdaten für Shipping)
@@ -69,3 +78,16 @@
 - [ ] Responsive Optimierungen für kleine Bildschirme
 - [ ] Dark Mode
 - [ ] Automatische Alters-Updates bei Saisonwechsel
+
+## Erledigt (Session 2026-05-13)
+- [x] Spielplan-Parser + Import (Saison/Jugendsaison Tabs)
+- [x] Pro-Spiel Wettbewerb-Dropdown
+- [x] Jugend-Spielplan-Parser (Jugendliga 1–6, Jugendcup)
+- [x] 2-Stufen Spielstatistiken (Text-Paste → Player-Liste, max 16)
+- [x] Player-Matching + DB-Spieler-Erstellung aus Stats
+- [x] Länder-DB: 249 Länder, Autocomplete, Nationalitäten
+- [x] Scouting: Positions/Prozent-Filter, Top 15 + 2 eigene
+- [x] `teamType`-Trennung Erste/Jugend
+- [x] Gegner-FK, Karten (Gelb/Gelb-Rot/Rot), Noten 1,0–6,0
+- [x] DB: duelsTotal, passesTotal, yellowCards, yellowRedCards, redCards, shots
+- [x] Kaderprognosen: Nur neue Aufsteiger grün

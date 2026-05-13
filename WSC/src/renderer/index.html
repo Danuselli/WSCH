@@ -123,6 +123,22 @@
                 <label>WSC-Spieler-ID (optional):</label>
                 <input type="number" id="player-wsc-id" placeholder="z.B. 49264" />
               </div>
+              <div class="form-group">
+                <label>Staatszugehörigkeit 1:</label>
+                <div class="autocomplete-wrapper">
+                  <input type="text" id="player-nat-1" placeholder="Land suchen (ISO3 oder Name)…" autocomplete="off" oninput="searchCountry('player-nat-1')" onfocus="searchCountry('player-nat-1')" />
+                  <ul class="autocomplete-list" id="player-nat-1-list"></ul>
+                </div>
+                <input type="hidden" id="player-nat-1-id" />
+              </div>
+              <div class="form-group">
+                <label>Staatszugehörigkeit 2 (optional):</label>
+                <div class="autocomplete-wrapper">
+                  <input type="text" id="player-nat-2" placeholder="Land suchen (ISO3 oder Name)…" autocomplete="off" oninput="searchCountry('player-nat-2')" onfocus="searchCountry('player-nat-2')" />
+                  <ul class="autocomplete-list" id="player-nat-2-list"></ul>
+                </div>
+                <input type="hidden" id="player-nat-2-id" />
+              </div>
             </div>
             <button class="btn-primary" id="add-player-btn">Spieler hinzufügen</button>
           </div>
@@ -161,12 +177,22 @@
               <div class="form-group"><label>Datum:</label><input type="date" id="season-game-date" /></div>
               <div class="form-group"><label>Typ:</label><select id="season-game-type"><option value="home">Heim</option><option value="away">Auswärts</option></select></div>
               <div class="form-group"><label>Bewerb:</label><select id="season-game-competition"><option value="Meisterschaft">Meisterschaft</option><option value="Cup">Cup</option><option value="Ligacup">Ligacup</option><option value="Champions League">Champions League</option><option value="Europa League">Europa League</option><option value="European Conference League">European Conference League</option></select></div>
+              <div class="form-group"><label>Runde:</label><input type="text" id="season-game-round" placeholder="z.B. 1. Spieltag, Achtelfinale" /></div>
               <div class="form-group"><label>Gegner:</label><input type="text" id="season-game-opponent" placeholder="Gegner" /></div>
             </div>
             <button class="btn-primary" id="season-add-game-btn">Spiel hinzufügen</button>
-            <button class="btn-secondary" id="season-upload-btn" style="margin-left:8px;">📤 Spielplan importieren (Dummy)</button>
+            <div style="margin-top:12px; border-top:1px solid var(--line); padding-top:12px;">
+              <h4 style="margin:0 0 8px 0;">📤 Spielplan importieren</h4>
+              <textarea id="season-import-textarea" rows="8" placeholder="Spielplan-Text hier einfügen…" style="font-family:monospace;font-size:11px;width:100%;"></textarea>
+              <div style="display:flex;gap:8px;margin-top:6px;">
+                <button class="btn-small" id="season-parse-btn">📋 Vorschau</button>
+                <button class="btn-small btn-success" id="season-import-btn" disabled>📥 Importieren</button>
+                <label class="form-group checkbox" style="margin-left:8px;"><input type="checkbox" id="season-overwrite" /><span>Überschreiben</span></label>
+              </div>
+              <div id="season-parse-result" style="margin-top:8px;max-height:300px;overflow-y:auto;"></div>
+            </div>
           </div>
-          <div class="players-list"><h3>Spiele</h3><table class="players-table"><thead><tr><th>Datum</th><th>Bewerb</th><th>Typ</th><th>Gegner</th><th>Stats</th><th>Aktion</th></tr></thead><tbody id="season-games-list"></tbody></table></div>
+          <div class="players-list"><h3>Spiele</h3><table class="players-table"><thead><tr><th>Datum</th><th>Bewerb</th><th>Runde</th><th>Gegner</th><th>Ergebnis</th><th>Stats</th><th></th></tr></thead><tbody id="season-games-list"></tbody></table></div>
         </section>
 
         <!-- YOUTH TEAM TAB -->
@@ -184,11 +210,26 @@
               <div class="form-group"><label>Datum:</label><input type="date" id="youth-game-date" /></div>
               <div class="form-group"><label>Typ:</label><select id="youth-game-type"><option value="home">Heim</option><option value="away">Auswärts</option></select></div>
               <div class="form-group"><label>Bewerb:</label><select id="youth-game-competition"><option value="Jugendliga">Jugendliga</option><option value="Jugendcup">Jugendcup</option></select></div>
+              <div class="form-group"><label>Runde:</label><input type="text" id="youth-game-round" placeholder="z.B. 1. Spieltag, Achtelfinale" /></div>
               <div class="form-group"><label>Gegner:</label><input type="text" id="youth-game-opponent" placeholder="Gegner" /></div>
             </div>
             <button class="btn-primary" id="youth-add-game-btn">Spiel hinzufügen</button>
+            <div style="margin-top:12px; border-top:1px solid var(--line); padding-top:12px;">
+              <h4 style="margin:0 0 8px 0;">📤 Jugend-Spielplan importieren</h4>
+              <div class="form-group" style="margin-bottom:6px;">
+                <label>Jugendliga automatisch:</label>
+                <select id="youth-league-auto"><option value="1">Jugendliga 1</option><option value="2">Jugendliga 2</option><option value="3">Jugendliga 3</option><option value="4">Jugendliga 4</option><option value="5">Jugendliga 5</option><option value="6">Jugendliga 6</option></select>
+              </div>
+              <textarea id="youth-import-textarea" rows="8" placeholder="Spielplan-Text hier einfügen..." style="font-family:monospace;font-size:11px;width:100%;"></textarea>
+              <div style="display:flex;gap:8px;margin-top:6px;">
+                <button class="btn-small" id="youth-parse-btn">📋 Vorschau</button>
+                <button class="btn-small btn-success" id="youth-import-btn" disabled>📥 Importieren</button>
+                <label class="form-group checkbox" style="margin-left:8px;"><input type="checkbox" id="youth-overwrite" /><span>Überschreiben</span></label>
+              </div>
+              <div id="youth-parse-result" style="margin-top:8px;max-height:300px;overflow-y:auto;"></div>
+            </div>
           </div>
-          <div class="players-list"><h3>Jugendspiele</h3><table class="players-table"><thead><tr><th>Datum</th><th>Bewerb</th><th>Typ</th><th>Gegner</th><th>Stats</th><th>Aktion</th></tr></thead><tbody id="youth-games-list"></tbody></table></div>
+          <div class="players-list"><h3>Jugendspiele</h3><table class="players-table"><thead><tr><th>Datum</th><th>Bewerb</th><th>Runde</th><th>Gegner</th><th>Ergebnis</th><th>Stats</th><th></th></tr></thead><tbody id="youth-games-list"></tbody></table></div>
         </section>
 
         <!-- PROMOTION TAB -->
@@ -286,7 +327,28 @@
         <!-- SCOUTING TAB -->
         <section class="tab-section" id="scouting">
           <h2>Scouting</h2>
-          <div class="players-list"><table class="players-table"><thead><tr><th>Spieler</th><th>Position</th><th>Spiele</th><th>Tore</th><th>Assists</th><th>Ø Rating</th><th>Marktwert</th></tr></thead><tbody id="scouting-list"></tbody></table></div>
+          <div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap;align-items:end;">
+            <div class="form-group" style="min-width:120px;">
+              <label>Position:</label>
+              <select id="scouting-pos-filter">
+                <option value="">- Position wählen -</option>
+              </select>
+            </div>
+            <div class="form-group" style="min-width:100px;">
+              <label>Min. Spiele:</label>
+              <input type="number" id="scouting-min-games" value="1" min="1" style="width:70px;" />
+            </div>
+            <div class="form-group" style="min-width:100px;">
+              <label>Zweikämpfe % min:</label>
+              <input type="number" id="scouting-min-duel-pct" value="0" min="0" max="100" style="width:70px;" />
+            </div>
+            <div class="form-group" style="min-width:100px;">
+              <label>Pässe % min:</label>
+              <input type="number" id="scouting-min-pass-pct" value="0" min="0" max="100" style="width:70px;" />
+            </div>
+            <button class="btn-primary" id="scouting-filter-btn" style="height:fit-content;">Filtern</button>
+          </div>
+          <div class="players-list"><table class="players-table"><thead><tr><th>Spieler</th><th>Pos</th><th>Spiele</th><th>Tore</th><th>Vorl.</th><th>Schüsse</th><th>Zweik.</th><th>Pässe</th><th>Ø Note</th><th>🟨</th><th>🟥</th><th>Min.</th></tr></thead><tbody id="scouting-list"></tbody></table></div>
         </section>
       </main>
 
@@ -359,7 +421,100 @@
       </div>
     </div>
 
-    <!-- GAME STATS MODAL -->
+    <!-- ENHANCED MATCH STATS MODAL (2-stage) -->
+    <div class="modal" id="match-stats-modal" style="display: none">
+      <div class="modal-content" style="max-width:98vw;width:98vw;">
+        <span class="modal-close">&times;</span>
+        <h3 id="match-stats-title">Spielstatistiken</h3>
+
+        <!-- Stage 1: Paste text areas -->
+        <div id="match-stats-stage1">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div class="stats-team-panel">
+              <h4>Eigene Mannschaft</h4>
+              <div class="form-group"><label>Torschüsse: <code>D. Prpic (1), E. Baum (1), …</code></label><textarea class="stats-textarea" id="ms-shots-own" rows="3" placeholder="Torschüsse-Text einfügen…"></textarea></div>
+              <div class="form-group"><label>Gewonnene Zweikämpfe: <code>O. Campos (6/8), …</code></label><textarea class="stats-textarea" id="ms-duels-own" rows="3" placeholder="Zweikämpfe-Text einfügen…"></textarea></div>
+              <div class="form-group"><label>Erfolgreiche Pässe: <code>R. Rangel (6/7), …</code></label><textarea class="stats-textarea" id="ms-passes-own" rows="3" placeholder="Pässe-Text einfügen…"></textarea></div>
+            </div>
+            <div class="stats-team-panel">
+              <h4>Gegner</h4>
+              <div class="form-group"><label>Torschüsse:</label><textarea class="stats-textarea" id="ms-shots-opp" rows="3" placeholder="Torschüsse-Text einfügen…"></textarea></div>
+              <div class="form-group"><label>Gewonnene Zweikämpfe:</label><textarea class="stats-textarea" id="ms-duels-opp" rows="3" placeholder="Zweikämpfe-Text einfügen…"></textarea></div>
+              <div class="form-group"><label>Erfolgreiche Pässe:</label><textarea class="stats-textarea" id="ms-passes-opp" rows="3" placeholder="Pässe-Text einfügen…"></textarea></div>
+            </div>
+          </div>
+          <div class="modal-actions"><button class="btn-primary" id="match-stats-next-btn">Weiter →</button><button class="btn-secondary" id="match-stats-cancel-btn">Abbrechen</button></div>
+        </div>
+
+        <!-- Stage 2: Player lists (shown after parsing) -->
+        <div id="match-stats-stage2" style="display:none;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div class="stats-team-panel">
+              <h4>Eigene Mannschaft <span style="font-size:11px;color:var(--muted);">(max 16)</span></h4>
+              <div id="match-stats-own-list"></div>
+              <button class="btn-small" onclick="addManualPlayer('own')" style="margin-top:6px;">+ Spieler hinzufügen</button>
+            </div>
+            <div class="stats-team-panel">
+              <h4>Gegner <span style="font-size:11px;color:var(--muted);">(max 16)</span></h4>
+              <div id="match-stats-opp-list"></div>
+              <button class="btn-small" onclick="addManualPlayer('opp')" style="margin-top:6px;">+ Spieler hinzufügen</button>
+            </div>
+          </div>
+          <div class="modal-actions"><button class="btn-primary" id="match-stats-save-btn">💾 Alle Statistiken speichern</button><button class="btn-secondary" onclick="showStatsStage1()">← Zurück</button><button class="btn-secondary" id="match-stats-cancel2-btn">Abbrechen</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLAYER MATCH MODAL (left: DB search, right: create player) -->
+    <div class="modal" id="player-match-modal" style="display: none">
+      <div class="modal-content" style="max-width:95vw;width:95vw;">
+        <span class="modal-close">&times;</span>
+        <h3>Spieler zuordnen</h3>
+        <p id="player-match-info" style="margin-bottom:10px;"></p>
+        <div style="display:grid; grid-template-columns:1fr 2fr; gap:20px;">
+          <!-- LEFT: DB Search -->
+          <div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label>In Datenbank suchen:</label>
+              <input type="text" id="player-match-search" placeholder="Nachname eingeben…" oninput="filterPlayerMatch()" />
+            </div>
+            <div class="players-list" style="max-height:380px;overflow-y:auto;">
+              <table class="players-table" style="font-size:11px;"><thead><tr><th>Name</th><th>Pos</th><th>✓</th></tr></thead>
+                <tbody id="player-match-list"></tbody>
+              </table>
+            </div>
+          </div>
+          <!-- RIGHT: Create new player -->
+          <div id="player-match-custom-section">
+            <h4 id="player-match-custom-label" style="margin:0 0 8px 0;">Neuen Spieler anlegen</h4>
+            <div class="form-grid" style="grid-template-columns:1fr 1fr;">
+              <div class="form-group"><label>Vorname *</label><input type="text" id="player-match-custom-first" placeholder="Vorname" /></div>
+              <div class="form-group"><label>Nachname *</label><input type="text" id="player-match-custom-last" placeholder="Nachname" /></div>
+            </div>
+            <div class="form-grid" style="grid-template-columns:1fr 1fr 1fr;">
+              <div class="form-group"><label>Position *</label><select id="player-match-custom-pos"></select></div>
+              <div class="form-group"><label>WSC-ID *</label><input type="number" id="player-match-custom-wsc" placeholder="z.B. 49264" /></div>
+              <div class="form-group"><label>Geburtsdatum</label><input type="date" id="player-match-custom-birth" /></div>
+            </div>
+            <div class="form-grid" style="grid-template-columns:1fr 1fr 1fr;">
+              <div class="form-group"><label>Nationalität 1</label><div class="autocomplete-wrapper"><input type="text" id="player-match-custom-nat1" placeholder="Land suchen…" autocomplete="off" oninput="searchCountry('player-match-custom-nat1')" onfocus="searchCountry('player-match-custom-nat1')" /><ul class="autocomplete-list" id="player-match-custom-nat1-list"></ul></div><input type="hidden" id="player-match-custom-nat1-id" /></div>
+              <div class="form-group"><label>Nationalität 2</label><div class="autocomplete-wrapper"><input type="text" id="player-match-custom-nat2" placeholder="Land suchen…" autocomplete="off" oninput="searchCountry('player-match-custom-nat2')" onfocus="searchCountry('player-match-custom-nat2')" /><ul class="autocomplete-list" id="player-match-custom-nat2-list"></ul></div><input type="hidden" id="player-match-custom-nat2-id" /></div>
+              <div class="form-group"><label>Marktwert (€)</label><input type="text" class="money-input" id="player-match-custom-mv" placeholder="0" /></div>
+            </div>
+            <div class="form-grid" style="grid-template-columns:1fr 1fr;">
+              <div class="form-group"><label>Hauptposition 2</label><select id="player-match-custom-hp2"></select></div>
+              <div class="form-group"><label>Nebenposition 1</label><select id="player-match-custom-np1"></select></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-actions" style="margin-top:12px;">
+          <button class="btn-primary" id="player-match-confirm-btn">Spieler anlegen & zuordnen</button>
+          <button class="btn-secondary" id="player-match-cancel-btn">Abbrechen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME STATS MODAL (existing simple version, kept for backward compat) -->
     <div class="modal" id="game-stats-modal" style="display: none">
       <div class="modal-content" style="max-width:700px;">
         <span class="modal-close">&times;</span>

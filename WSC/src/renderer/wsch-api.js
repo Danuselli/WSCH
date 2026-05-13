@@ -104,6 +104,17 @@ wsch.recallLoan = (loanId) => apiCall("loans:recall", loanId);
 wsch.saveFormations = (payload) => apiCall("settings:save-formations", payload);
 wsch.getFormations = (clubId) => apiCall("settings:get-formations", clubId);
 
+// Match Import & Stats
+wsch.parseSchedule = (payload) => apiCall("match-import:parse", payload);
+wsch.parseYouthSchedule = (payload) => apiCall("match-import:parse-youth", payload);
+wsch.importMatches = (payload) => apiCall("match-import:import", payload);
+wsch.getGamesWithResults = (clubId) => apiCall("games:get-with-results", clubId);
+wsch.updateGameResult = (payload) => apiCall("games:update-result", payload);
+wsch.updateGameCompetition = (payload) => apiCall("games:update-competition", payload);
+wsch.getMatchStats = (gameId) => apiCall("game-stats:get-match-stats", gameId);
+wsch.upsertGameStat = (payload) => apiCall("game-stats:upsert", payload);
+wsch.deleteGameStat = (statId) => apiCall("game-stats:delete", statId);
+
 // Expose globally for browser usage
 window.wsch = wsch;
 console.log("✓ WSCH API (browser fallback) loaded");
