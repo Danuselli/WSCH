@@ -47,9 +47,11 @@ npm run import:countries    # 249 Länder mit ISO-Codes
 - **Spiel-Ergebnis**: Button für ungespielte Partien, nach Eingabe öffnet sich Statistik-Dialog
 - **Spielstatistiken (2-Stufen)**: Stage 1 = Text-Paste (Torschüsse/Zweikämpfe/Pässe), Stage 2 = Player-Liste mit Toren/Vorlagen/Schüssen/Zweikämpfen/Pässen/Karten/Note/Minuten (max 16 pro Team)
 - **Spieler-Erstellung aus Stats**: Gegner-Spieler aus Matchstats in DB anlegen (verknüpft mit Gegner-Verein)
-- **Scouting**: Positions-Filter, Prozent-Filter (Zweikämpfe/Pässe), Top 15 + mind. 2 eigene Spieler
+- **Scouting**: Positions-Filter, Prozent-Filter (Zweikämpfe/Pässe), Top 15 + mind. 2 eigene Spieler, Detail-Fenster pro Spiel
 - **Karten-Statistiken**: Gelb/Gelb-Rot/Rot als separate Zähler für Karriere-Aggregation
 - **Team-Trennung**: `teamType`-Spalte für saubere Trennung Erste Mannschaft / Jugend
+- **DB-Pfad konfigurierbar**: Über Konfiguration-Tab änderbar, in config.json persistiert
+- **DB-Default-Pfad**: Fallback auf `%APPDATA%/wsch/wsc.db` wenn keine config.json existiert
 
 ## Voraussetzungen
 

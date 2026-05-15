@@ -1,15 +1,88 @@
-import { join } from "node:path";
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
 import { app } from "electron";
 import { SQL_SCHEMA } from "./schema";
 
-// We'll use dynamic import for sql.js (WASM-based)
-let SQL: any = null;
+// Config file path: %APPDATA%/wsch/config.json
+function getConfigPath(): string {
+  const userData = app.getPath("userData");
+  return join(userData, "config.json");
+}
+
+function readConfig(): { dbPath?: string } | null {
+  const cfgPath = getConfigPath();
+  if (!existsSync(cfgPath)) return null;
+  try {
+    return JSON.parse(readFileSync(cfgPath, "utf-8"));
+  } catch {
+    return null;
+  }
+}
+
+function writeConfig(cfg: { dbPath?: string }): void {
+  const cfgPath = getConfigPath();
+  const dir = dirname(cfgPath);
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+  writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), "utf-8");
+}
+
+let currentDbPath = "";
+
+function getDefaultDbPath(): string {
+  try {
+    return join(app.getPath("userData"), "wsc.db");
+  } catch {
+    // Fallback: use process.cwd() if app is not ready yet
+    return join(process.cwd(), "wsc.db");
+  }
+}
 
 function getDbPath(): string {
-  const userData = app.getPath("userData");
-  return join(userData, "wsc.db");
+  if (currentDbPath) return currentDbPath;
+  let config: { dbPath?: string } | null = null;
+  try {
+    config = readConfig();
+  } catch {
+    // config.json might not be readable yet
+  }
+  if (config?.dbPath) {
+    const parentDir = dirname(config.dbPath);
+    try {
+      if (!existsSync(parentDir)) mkdirSync(parentDir, { recursive: true });
+    } catch { /* can't create, will fail on DB init */ }
+    currentDbPath = config.dbPath;
+    return currentDbPath;
+  }
+  currentDbPath = getDefaultDbPath();
+  return currentDbPath;
 }
+
+/** Get the configured DB path (for IPC) */
+export function getConfiguredDbPath(): string {
+  return getDbPath();
+}
+
+/** Change the DB path: move file, update config, re-init required */
+export function setDbPath(newPath: string): { success: boolean; error?: string } {
+  try {
+    const dir = dirname(newPath);
+    if (!existsSync(dir)) {
+      mkdirSync(dir, { recursive: true });
+    }
+    const oldPath = getDbPath();
+    if (existsSync(oldPath) && oldPath !== newPath) {
+      renameSync(oldPath, newPath);
+    }
+    writeConfig({ dbPath: newPath });
+    currentDbPath = newPath;
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: (err as Error).message };
+  }
+}
+
+// Load sql.js dynamically
+let SQL: any = null;
 
 class SqlJsDatabase {
   private db: any = null;
@@ -74,6 +147,7 @@ class SqlJsDatabase {
       "ALTER TABLE gameStats ADD COLUMN redCards INTEGER DEFAULT 0",
       "ALTER TABLE gameStats ADD COLUMN minutesPlayed INTEGER DEFAULT 0",
       // Make clubId nullable for opponent/scouting players
+      "UPDATE transfers SET playerId = NULL WHERE playerId = 'retro'",
       "UPDATE players SET clubId = NULL WHERE clubId = ''",
       "UPDATE players SET assignedTeam = NULL WHERE assignedTeam = 'youth'",
     ];

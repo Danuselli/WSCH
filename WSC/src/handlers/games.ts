@@ -158,7 +158,15 @@ export function registerGameHandlers(): void {
     (_event, playerId: string) => {
       const rows = db
         .prepare(
-          "SELECT id, playerId, gameId, rating, goals, assists, substitutionIn, substitutionOut, createdAt FROM gameStats WHERE playerId = ? ORDER BY createdAt DESC"
+          `SELECT gs.id, gs.playerId, gs.gameId, gs.rating, gs.goals, gs.assists,
+            gs.shots, gs.duelsWon, gs.duelsTotal,
+            gs.successfulPasses, gs.passesTotal,
+            gs.yellowCards, gs.yellowRedCards, gs.redCards,
+            gs.minutesPlayed, gs.substitutionIn, gs.substitutionOut, gs.createdAt,
+            g.gameDate, g.opponentName, g.competition
+          FROM gameStats gs
+          JOIN games g ON gs.gameId = g.id
+          WHERE gs.playerId = ? ORDER BY g.gameDate DESC`
         )
         .all(playerId);
       return rows;
@@ -207,6 +215,7 @@ export function registerGameHandlers(): void {
     const rows = db.prepare(
       `SELECT p.id as playerId, p.firstName, p.lastName, p.marketValue,
         p.mainPosition1, p.mainPosition2, p.sidePosition1, p.sidePosition2, p.clubId,
+        p.deletedAt, p.birthDate,
         COUNT(gs.id) as games, SUM(gs.goals) as totalGoals, SUM(gs.assists) as totalAssists,
         SUM(gs.shots) as totalShots, SUM(gs.duelsWon) as totalDuelsWon,
         SUM(gs.duelsTotal) as totalDuelsTotal, SUM(gs.successfulPasses) as totalPassesOk,
@@ -215,10 +224,10 @@ export function registerGameHandlers(): void {
         SUM(gs.redCards) as totalRedCards, SUM(gs.minutesPlayed) as totalMinutesPlayed
       FROM players p
       INNER JOIN gameStats gs ON p.id = gs.playerId
-      WHERE p.deletedAt IS NULL ${posFilter}
+      WHERE 1=1 ${posFilter}
       GROUP BY p.id
       HAVING games >= ${minGames}
-      ORDER BY avgRating DESC, totalGoals DESC
+      ORDER BY avgRating ASC, totalGoals DESC
       LIMIT 50`
     ).all();
     return rows;

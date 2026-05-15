@@ -4,6 +4,8 @@ contextBridge.exposeInMainWorld("wsch", {
   // App
   getInfo: () => ipcRenderer.invoke("app:get-info"),
   openExternal: (url: string) => ipcRenderer.invoke("app:open-external", url),
+  getDbPath: () => ipcRenderer.invoke("app:get-db-path"),
+  setDbPath: (newPath: string) => ipcRenderer.invoke("app:set-db-path", newPath),
 
   // Clubs
   getAllClubs: () => ipcRenderer.invoke("clubs:get-all"),

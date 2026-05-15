@@ -308,12 +308,13 @@ export function registerAnalyticsHandlers(): void {
       price: number;
       transferDate: string;
       playerName: string;
+      playerId?: string | null;
     }) => {
       const id = `retro-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
       const createdAt = new Date().toISOString();
       db.prepare(
         "INSERT INTO transfers (id, playerId, clubId, transferType, price, playerName, transferDate, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-      ).run(id, "retro", payload.clubId, payload.transferType, payload.price, payload.playerName.trim(), payload.transferDate, createdAt);
+      ).run(id, payload.playerId || null, payload.clubId, payload.transferType, payload.price, payload.playerName.trim(), payload.transferDate, createdAt);
       return { ok: true };
     }
   );

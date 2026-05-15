@@ -424,6 +424,17 @@ async function loadClubData() {
   try {
     // Load players, seasons, games for this club
     state.players = await window.wsch.getPlayersByClub(state.activeClubId);
+    // Also load ALL players for DB-wide search (used in player-match-modal)
+    try {
+      const allPlayers = await window.wsch.getAllPlayers();
+      // Merge without duplicates
+      const existingIds = new Set(state.players.map(p => p.id));
+      for (const ap of allPlayers) {
+        if (!existingIds.has(ap.id) && !ap.deletedAt) {
+          state.players.push(ap);
+        }
+      }
+    } catch (_) { /* ignore */ }
     state.seasons = await window.wsch.getSeasonsByClub(state.activeClubId);
 
     const club = await window.wsch.getClubById(state.activeClubId);
@@ -1474,6 +1485,13 @@ async function initApp() {
     document.getElementById("retro-transfer-cancel-btn").addEventListener("click", () => closeModal("retro-transfer-modal"));
     document.getElementById("retro-transfer-btn").addEventListener("click", openRetroTransfer);
 
+    // Game result modal
+    document.getElementById("game-result-confirm-btn").addEventListener("click", confirmGameResult);
+    document.getElementById("game-result-cancel-btn").addEventListener("click", () => closeModal("game-result-modal"));
+    document.getElementById("game-result-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") confirmGameResult();
+    });
+
     // Scouting filter
     document.getElementById("scouting-filter-btn").addEventListener("click", renderScouting);
     // Populate scouting position filter
@@ -1483,6 +1501,33 @@ async function initApp() {
     }
 
     setStatus("App bereit", "success");
+
+    // Load and display the current DB path
+    try {
+      const dbPath = await window.wsch.getDbPath();
+      const dbPathInput = document.getElementById("config-db-path");
+      if (dbPathInput) dbPathInput.value = dbPath || "";
+    } catch (_) {}
+
+    // DB path change button
+    document.getElementById("config-change-db-path-btn")?.addEventListener("click", async () => {
+      const { dialog } = require("@electron/remote") || {};
+      // Fallback: use a simple prompt
+      const newPath = prompt("Neuer Datenbank-Pfad (kompletter Pfad inkl. Dateiname):", document.getElementById("config-db-path")?.value || "");
+      if (!newPath || !newPath.trim()) return;
+      try {
+        const result = await window.wsch.setDbPath(newPath.trim());
+        if (result.success) {
+          document.getElementById("config-db-path").value = newPath.trim();
+          document.getElementById("config-db-path-info").textContent = "Pfad gespeichert. Bitte App neu starten.";
+          setStatus("DB-Pfad geändert — App neu starten", "success");
+        } else {
+          setStatus("Fehler: " + result.error, "error");
+        }
+      } catch (err) {
+        setStatus("Fehler: " + err.message, "error");
+      }
+    });
   } catch (error) {
     setStatus(`Fehler beim Initialisieren: ${error.message}`, "error");
   }
@@ -1853,21 +1898,29 @@ async function updateGameCompetition(gameId, competition, listId) {
 }
 
 /** Prompt for a game result, then open stats */
-async function addGameResult(gameId, listId) {
-  const resultStr = prompt("Ergebnis eingeben (z.B. 3:1):", "0:0");
+function addGameResult(gameId, listId) {
+  window._pendingGameResult = { gameId, listId };
+  document.getElementById("game-result-input").value = "";
+  openModal("game-result-modal");
+  setTimeout(() => document.getElementById("game-result-input").focus(), 100);
+}
+
+async function confirmGameResult() {
+  const ctx = window._pendingGameResult;
+  if (!ctx) return;
+  const resultStr = document.getElementById("game-result-input").value.trim();
   if (!resultStr) return;
-  const match = resultStr.trim().match(/^(\d+)\s*:\s*(\d+)$/);
+  const match = resultStr.match(/^(\d+)\s*:\s*(\d+)$/);
   if (!match) { setStatus("Ungültiges Format. Bsp: 3:1", "error"); return; }
   const resultHome = parseInt(match[1]);
   const resultAway = parseInt(match[2]);
   try {
-    await window.wsch.updateGameResult({ gameId, resultHome, resultAway });
+    await window.wsch.updateGameResult({ gameId: ctx.gameId, resultHome, resultAway });
     setStatus(`Ergebnis ${resultHome}:${resultAway} gespeichert`, "success");
-    // Re-render the game list to show the result and Stats button
-    if (listId === "season-games-list") await renderSeasonGames();
-    else if (listId === "youth-games-list") await renderYouthSeasonGames();
-    // Open stats dialog immediately
-    openMatchStats(gameId);
+    closeModal("game-result-modal");
+    if (ctx.listId === "season-games-list") await renderSeasonGames();
+    else if (ctx.listId === "youth-games-list") await renderYouthSeasonGames();
+    openMatchStats(ctx.gameId);
   } catch (err) {
     setStatus(`Fehler: ${err.message}`, "error");
   }
@@ -2025,18 +2078,26 @@ async function renderScouting() {
     }
 
     tbody.innerHTML = display.map(s => {
-      const isOwn = s.clubId === state.activeClubId;
-      // Check if the FILTERED position is a secondary position for this player
+      const isOwn = s.clubId === state.activeClubId && !s.deletedAt;
+      const isFormerOwn = s.clubId === state.activeClubId && s.deletedAt;
       const filterPos = document.getElementById("scouting-pos-filter")?.value || "";
       const isFilteredSecondary = filterPos && s.mainPosition1 !== filterPos && (
         s.mainPosition2 === filterPos || s.sidePosition1 === filterPos || s.sidePosition2 === filterPos
       );
-      const posDisplay = (s.mainPosition1 || "?") + (isFilteredSecondary ? "*" : "");
+      // Build position display: HP2 in green, NP in blue
+      const posParts = [s.mainPosition1 || "?"];
+      if (s.mainPosition2 && s.mainPosition2 !== filterPos) posParts.push(`<span style="color:var(--success);font-size:9px;">${s.mainPosition2}</span>`);
+      if (s.sidePosition1 && s.sidePosition1 !== filterPos) posParts.push(`<span style="color:var(--accent);font-size:9px;">${s.sidePosition1}</span>`);
+      if (s.sidePosition2 && s.sidePosition2 !== filterPos) posParts.push(`<span style="color:var(--accent);font-size:9px;">${s.sidePosition2}</span>`);
+      const posDisplay = posParts.join(" ") + (isFilteredSecondary ? "*" : "");
       const ownBadge = isOwn ? ' style="background:#e8f5e9;"' : "";
       const duelDisplay = `${s.totalDuelsWon||0}/${s.totalDuelsTotal||0} (${s.duelPct}%)`;
       const passDisplay = `${s.totalPassesOk||0}/${s.totalPassesTotal||0} (${s.passPct}%)`;
+      // Calculate approximate age from birthDate if available
+      const ageDisplay = s.birthDate ? Math.floor((new Date() - new Date(s.birthDate)) / (365.25 * 24 * 60 * 60 * 1000)) : "?";
       return `<tr${ownBadge}>
-        <td>${s.firstName} ${s.lastName}</td>
+        <td><span style="cursor:pointer;color:var(--accent);text-decoration:underline;" onclick="openPlayerScoutingDetail('${s.playerId}')" title="Details pro Spiel">${s.firstName} ${s.lastName}</span></td>
+        <td>${ageDisplay}</td>
         <td title="${isFilteredSecondary ? 'Gefilterte Position = Nebenposition' : 'Gefilterte Position = Hauptposition'}">${posDisplay}</td>
         <td>${s.games || 0}</td>
         <td>${s.totalGoals || 0}</td>
@@ -2050,30 +2111,146 @@ async function renderScouting() {
         <td>${s.totalMinutesPlayed || 0}</td>
       </tr>`;
     }).join("");
-  } catch (err) { tbody.innerHTML = `<tr><td colspan="12">Fehler: ${err.message}</td></tr>`; }
+  } catch (err) { tbody.innerHTML = `<tr><td colspan="13">Fehler: ${err.message}</td></tr>`; }
+}
+
+/** Show per-game stats for a scouted player */
+async function openPlayerScoutingDetail(playerId) {
+  try {
+    // Fetch player from DB (not just state.players which only has own club)
+    let player = null;
+    try {
+      player = await window.wsch.getPlayerById(playerId);
+    } catch (_) { /* might not be in DB */ }
+
+    // Also try state.players as fallback
+    if (!player || !player.firstName) {
+      player = (state.players || []).find(p => p.id === playerId) || null;
+    }
+
+    const allStats = await window.wsch.getGameStatsByPlayer(playerId);
+    if (!allStats || allStats.length === 0) {
+      setStatus("Keine Spielstatistiken für diesen Spieler", "ok");
+      return;
+    }
+
+    const pName = player?.firstName ? `${player.firstName} ${player.lastName}` : `Spieler ${playerId.slice(-6)}`;
+    const pPos = player?.mainPosition1 || "?";
+    const pBday = player?.birthDate ? new Date(player.birthDate).toLocaleDateString("de-DE") : "?";
+    const pAge = player?.birthDate ? Math.floor((new Date() - new Date(player.birthDate)) / (365.25 * 24 * 60 * 60 * 1000)) : "?";
+    const pMw = player?.marketValue ? formatCurrency(player.marketValue) : "?";
+    const pWsc = player?.wscPlayerId || null;
+
+    let html = `<div style="max-height:500px;overflow-y:auto;">
+      <div style="margin-bottom:10px;padding:8px;background:var(--accent-soft);border-radius:8px;">
+        <strong>${pName}</strong> | Pos: ${pPos} | Alter: ${pAge} | Geb: ${pBday} | MW: ${pMw}`;
+    if (pWsc) {
+      html += ` | <a href="#" onclick="window.wsch.openExternal('https://www.websoccer.ch/wsc/spieler.php?id=${pWsc}');return false;" style="color:var(--accent);">WSC-Link 🔗</a>`;
+    }
+    // Show positions clearly separated
+    const hp1 = player?.mainPosition1 || "?";
+    const hp2 = player?.mainPosition2 || null;
+    const np1 = player?.sidePosition1 || null;
+    const np2 = player?.sidePosition2 || null;
+    html += ` | <span title="Hauptposition">HP: ${hp1}${hp2 ? ', ' + hp2 : ''}</span>`;
+    if (np1 || np2) {
+      html += ` | <span title="Nebenposition" style="color:var(--accent);">NP: ${[np1, np2].filter(Boolean).join(', ') || '—'}</span>`;
+    }
+    html += `</div>
+      <table class="players-table" style="font-size:11px;">
+        <thead><tr><th>Datum</th><th>Gegner</th><th>Bewerb</th><th>T</th><th>V</th><th>Schüsse</th><th>Zweik.</th><th>Pässe</th><th>🟨</th><th>🟨🟥</th><th>🟥</th><th>Min</th><th>Note</th></tr></thead><tbody>`;
+
+    for (const s of allStats) {
+      const duelStr = (s.duelsWon || 0) + "/" + (s.duelsTotal || 0);
+      const passStr = (s.successfulPasses || 0) + "/" + (s.passesTotal || 0);
+      html += `<tr>
+        <td>${s.gameDate || "?"}</td>
+        <td>${s.opponentName || "?"}</td>
+        <td>${s.competition || "—"}</td>
+        <td>${s.goals || 0}</td>
+        <td>${s.assists || 0}</td>
+        <td>${s.shots || 0}</td>
+        <td>${duelStr}</td>
+        <td>${passStr}</td>
+        <td>${s.yellowCards || 0}</td>
+        <td>${s.yellowRedCards || 0}</td>
+        <td>${s.redCards || 0}</td>
+        <td>${s.minutesPlayed || "—"}</td>
+        <td>${s.rating != null ? s.rating : "—"}</td>
+      </tr>`;
+    }
+    html += '</tbody></table></div>';
+
+    document.getElementById("game-stats-title").textContent = pName;
+    document.getElementById("game-stats-body").innerHTML = html;
+    openModal("game-stats-modal");
+  } catch (err) {
+    setStatus(`Fehler: ${err.message}`, "error");
+  }
 }
 
 // ============================================================================
-// RETRO TRANSFER
+// RETRO TRANSFER AUTOCOMPLETE
 // ============================================================================
+
+function searchRetroPlayer() {
+  const input = document.getElementById("retro-player-name");
+  const list = document.getElementById("retro-player-list");
+  if (!input || !list) return;
+
+  const query = input.value.trim().toLowerCase();
+  if (query.length < 2) { list.classList.remove("is-visible"); return; }
+
+  const players = (state.players || []).filter(p =>
+    `${p.firstName} ${p.lastName}`.toLowerCase().includes(query)
+  ).slice(0, 10);
+
+  if (players.length === 0) {
+    list.innerHTML = '<li class="no-results">Keine Spieler gefunden</li>';
+    list.classList.add("is-visible");
+    return;
+  }
+
+  list.innerHTML = players.map(p => `
+    <li onclick="selectRetroPlayer('${p.id}', '${escapeHtml(p.firstName + ' ' + p.lastName)}')">
+      <span>${p.firstName} ${p.lastName}</span>
+    </li>`).join("");
+  list.classList.add("is-visible");
+}
+
+function selectRetroPlayer(playerId, fullName) {
+  document.getElementById("retro-player-name").value = fullName;
+  document.getElementById("retro-player-name").dataset.playerId = playerId;
+  document.getElementById("retro-player-list").classList.remove("is-visible");
+}
 
 let pendingRetroTransferClubId = null;
 
 function openRetroTransfer() {
+  if (!state.activeClubId) {
+    setStatus("Kein Verein ausgewählt", "error");
+    return;
+  }
   pendingRetroTransferClubId = state.activeClubId;
   openModal("retro-transfer-modal");
 }
 
 async function saveRetroTransfer() {
+  if (!pendingRetroTransferClubId) {
+    setStatus("Kein Verein ausgewählt", "error");
+    return;
+  }
   const playerName = document.getElementById("retro-player-name").value.trim();
+  const playerId = document.getElementById("retro-player-name").dataset.playerId || null;
   const transferType = document.getElementById("retro-transfer-type").value;
   const price = readMoneyInput("retro-transfer-price");
   const transferDate = document.getElementById("retro-transfer-date").value;
   if (!playerName || !price || !transferDate) { setStatus("Alle Felder ausfüllen", "error"); return; }
   try {
-    await window.wsch.addRetroTransfer({ clubId: pendingRetroTransferClubId, transferType, price, transferDate, playerName });
+    await window.wsch.addRetroTransfer({ clubId: pendingRetroTransferClubId, transferType, price, transferDate, playerName, playerId });
     closeModal("retro-transfer-modal");
     document.getElementById("retro-player-name").value = "";
+    document.getElementById("retro-player-name").dataset.playerId = "";
     document.getElementById("retro-transfer-price").value = "";
     document.getElementById("retro-transfer-date").value = "";
     setStatus("Transfer nachgetragen", "success");
@@ -2440,7 +2617,7 @@ async function parseStatsAndShowStage2() {
           // New player from parsed data
           result.push({
             name: p.displayName,
-            playerId: isOwn ? findPlayerByAbbrevName(p.displayName)?.id || null : null,
+            playerId: findPlayerByAbbrevName(p.displayName)?.id || null,
             goals: 0, assists: 0,
             shots: p.shots || 0,
             duelsWon: p.duelsWon || 0,
@@ -2509,7 +2686,7 @@ function renderStatsPlayerList(containerId, players, team) {
     return;
   }
 
-  let html = '<table class="players-table" style="font-size:10px;line-height:1.2;"><thead><tr><th>Spieler</th><th>T</th><th>V</th><th>Schüsse</th><th>Zweikämpfe</th><th>Pässe</th><th>🟨</th><th>Min.</th><th>Note</th><th></th></tr></thead><tbody>';
+  let html = '<table class="players-table" style="font-size:10px;line-height:1.2;"><thead><tr><th>Spieler</th><th>T</th><th>V</th><th>Schüsse</th><th>Zweikämpfe</th><th>Pässe</th><th>🟨</th><th>🟨🟥</th><th>🟥</th><th>Min.</th><th>Note</th><th></th></tr></thead><tbody>';
   for (let i = 0; i < players.length; i++) {
     const p = players[i];
     const duelStr = p.duelsTotal != null ? `${p.duelsWon}/${p.duelsTotal}` : (p.duelsWon || "—");
@@ -2517,11 +2694,9 @@ function renderStatsPlayerList(containerId, players, team) {
     const ratingStr = p.rating != null ? p.rating : "";
     const matchClass = p.playerId ? ' style="color:var(--success);"' : ' style="color:var(--warning);"';
 
-    const cards = p.cards || 0;
-    const yellow = p.yellowCards || (cards & 1) || 0;
-    const yellowRed = p.yellowRedCards || (cards & 2 ? 1 : 0) || 0;
-    const red = p.redCards || (cards & 4 ? 1 : 0) || 0;
-    const cardsStr = `${yellow ? '🟨' : ''}${yellowRed ? '🟨🟥' : ''}${red ? '🟥' : ''}`;
+    const yc = p.yellowCards || 0;
+    const yrc = p.yellowRedCards || 0;
+    const rc = p.redCards || 0;
 
     html += `<tr style="height:22px;">
       <td${matchClass} style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
@@ -2532,7 +2707,21 @@ function renderStatsPlayerList(containerId, players, team) {
       <td><input type="text" inputmode="numeric" value="${p.shots || 0}" style="width:36px;text-align:center;padding:1px 2px;font-size:10px;" onchange="updateStatsStage2('${team}',${i},'shots',this.value)"/></td>
       <td><input type="text" value="${duelStr}" style="width:48px;padding:1px 2px;font-size:10px;" onchange="updateStatsStage2Frac('${team}',${i},'duels',this.value)"/></td>
       <td><input type="text" value="${passStr}" style="width:48px;padding:1px 2px;font-size:10px;" onchange="updateStatsStage2Frac('${team}',${i},'passes',this.value)"/></td>
-      <td style="text-align:center;font-size:13px;cursor:pointer;padding:0;" onclick="cycleCard('${team}',${i},0)" title="Klick: Gelb / Gelb-Rot / Rot">${cardsStr || '—'}</td>
+      <td style="text-align:center;padding:0;">
+        <select style="font-size:10px;padding:0;width:32px;" onchange="updateStatsStage2('${team}',${i},'yellowCards',this.value)" title="Gelbe Karte">
+          <option value="0" ${yc===0?'selected':''}>0</option><option value="1" ${yc===1?'selected':''}>1</option>
+        </select>
+      </td>
+      <td style="text-align:center;padding:0;">
+        <select style="font-size:10px;padding:0;width:32px;" onchange="updateStatsStage2('${team}',${i},'yellowRedCards',this.value)" title="Gelb-Rote Karten">
+          <option value="0" ${yrc===0?'selected':''}>0</option><option value="1" ${yrc===1?'selected':''}>1</option>
+        </select>
+      </td>
+      <td style="text-align:center;padding:0;">
+        <select style="font-size:10px;padding:0;width:32px;" onchange="updateStatsStage2('${team}',${i},'redCards',this.value)" title="Rote Karten">
+          <option value="0" ${rc===0?'selected':''}>0</option><option value="1" ${rc===1?'selected':''}>1</option>
+        </select>
+      </td>
       <td><input type="text" inputmode="numeric" value="${p.minutesPlayed || ''}" placeholder="90" style="width:38px;text-align:center;padding:1px 2px;font-size:10px;" onchange="updateStatsStage2('${team}',${i},'minutesPlayed',this.value)"/></td>
       <td><input type="text" inputmode="decimal" value="${ratingStr}" placeholder="1,0" style="width:40px;text-align:center;padding:1px 2px;font-size:10px;" onchange="updateStatsStage2Rating('${team}',${i},this.value)"/></td>
       <td><button class="btn-small btn-danger" onclick="removeStatsPlayer('${team}',${i})" style="font-size:9px;padding:0 4px;line-height:1.4;">✕</button></td>
@@ -2587,18 +2776,6 @@ function updateStatsStage2Frac(team, idx, field, value) {
 function removeStatsPlayer(team, idx) {
   const arr = team === "own" ? statsStage2Own : statsStage2Opp;
   if (idx >= 0 && idx < arr.length) arr.splice(idx, 1);
-  renderStatsStage2();
-}
-
-/** Toggle card columns: 0=yellow, 1=yellowRed, 2=red */
-function cycleCard(team, idx, bit) {
-  const arr = team === "own" ? statsStage2Own : statsStage2Opp;
-  if (idx < 0 || idx >= arr.length) return;
-  const fields = ["yellowCards", "yellowRedCards", "redCards"];
-  const field = fields[bit];
-  if (field) {
-    arr[idx][field] = (arr[idx][field] || 0) ? 0 : 1;
-  }
   renderStatsStage2();
 }
 
@@ -2677,7 +2854,7 @@ function openPlayerMatchForStats(team, idx) {
   openModal("player-match-modal");
 }
 
-/** Filter DB player list by last name */
+/** Filter DB player list by last name — searches ALL players, not just own club */
 function filterPlayerMatch() {
   const search = document.getElementById("player-match-search").value.toLowerCase().trim();
   const tbody = document.getElementById("player-match-list");

@@ -1,7 +1,7 @@
 import { BrowserWindow, app, ipcMain, shell } from "electron";
 import { join } from "node:path";
 import { platform } from "node:os";
-import { initializeDatabase, closeDatabase } from "./db/database";
+import { initializeDatabase, closeDatabase, getConfiguredDbPath, setDbPath } from "./db/database";
 import { registerClubHandlers } from "./handlers/clubs";
 import { registerPlayerHandlers } from "./handlers/players";
 import { registerSeasonHandlers } from "./handlers/seasons";
@@ -43,6 +43,16 @@ ipcMain.handle("app:get-info", () => {
 // Open URL in external browser
 ipcMain.handle("app:open-external", (_event, url: string) => {
   shell.openExternal(url);
+});
+
+// DB path management
+ipcMain.handle("app:get-db-path", () => {
+  return getConfiguredDbPath();
+});
+
+ipcMain.handle("app:set-db-path", (_event, newPath: string) => {
+  const result = setDbPath(newPath);
+  return result;
 });
 
 app.whenReady().then(async () => {

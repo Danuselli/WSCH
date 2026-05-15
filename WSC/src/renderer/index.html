@@ -58,6 +58,17 @@
           </div>
           <button class="btn-primary" id="save-settings-btn">Einstellungen speichern</button>
           <button class="btn-danger" id="delete-club-btn" style="margin-left: 8px;">Verein aufgeben</button>
+          <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px;">
+            <h4>Datenbank-Pfad</h4>
+            <div style="display:flex;gap:8px;align-items:end;">
+              <div class="form-group" style="flex:1;">
+                <label>Aktueller Pfad:</label>
+                <input type="text" id="config-db-path" readonly style="font-family:monospace;font-size:11px;" />
+              </div>
+              <button class="btn-small" id="config-change-db-path-btn">Ändern…</button>
+            </div>
+            <p id="config-db-path-info" style="font-size:11px;color:var(--muted);margin:4px 0 0 0;">Nach Änderung ist ein Neustart erforderlich.</p>
+          </div>
           <div id="config-info" class="info-box"></div>
         </section>
 
@@ -348,7 +359,7 @@
             </div>
             <button class="btn-primary" id="scouting-filter-btn" style="height:fit-content;">Filtern</button>
           </div>
-          <div class="players-list"><table class="players-table"><thead><tr><th>Spieler</th><th>Pos</th><th>Spiele</th><th>Tore</th><th>Vorl.</th><th>Schüsse</th><th>Zweik.</th><th>Pässe</th><th>Ø Note</th><th>🟨</th><th>🟥</th><th>Min.</th></tr></thead><tbody id="scouting-list"></tbody></table></div>
+          <div class="players-list"><table class="players-table"><thead><tr><th>Spieler</th><th>Alt.</th><th>Pos</th><th>Sp</th><th>T</th><th>V</th><th>Schü</th><th>Zweik.</th><th>Pässe</th><th>Ø Note</th><th>🟨</th><th>🟥</th><th>Min.</th></tr></thead><tbody id="scouting-list"></tbody></table></div>
         </section>
       </main>
 
@@ -516,20 +527,39 @@
 
     <!-- GAME STATS MODAL (existing simple version, kept for backward compat) -->
     <div class="modal" id="game-stats-modal" style="display: none">
-      <div class="modal-content" style="max-width:700px;">
+      <div class="modal-content" style="max-width:98vw;width:98vw;">
         <span class="modal-close">&times;</span>
         <h3 id="game-stats-title">Spielstatistiken</h3>
         <div id="game-stats-body"></div>
-        <div class="modal-actions"><button class="btn-primary" id="game-stats-save-btn">Speichern</button><button class="btn-secondary" id="game-stats-cancel-btn">Abbrechen</button></div>
+        <div class="modal-actions"><button class="btn-primary" id="game-stats-save-btn">Speichern</button><button class="btn-secondary" id="game-stats-cancel-btn">Schließen</button></div>
       </div>
     </div>
-
+    <!-- GAME RESULT MODAL (for entering match result) -->
+    <div class="modal" id="game-result-modal" style="display: none">
+      <div class="modal-content" style="max-width:400px;">
+        <span class="modal-close">&times;</span>
+        <h3>Ergebnis eingeben</h3>
+        <div style="display:flex;gap:12px;align-items:center;justify-content:center;margin:20px 0;">
+          <input type="text" id="game-result-input" placeholder="z.B. 3:1" style="width:100px;text-align:center;font-size:1.5rem;" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn-primary" id="game-result-confirm-btn">Speichern</button>
+          <button class="btn-secondary" id="game-result-cancel-btn">Abbrechen</button>
+        </div>
+      </div>
+    </div>
     <!-- RETRO TRANSFER MODAL -->
     <div class="modal" id="retro-transfer-modal" style="display: none">
       <div class="modal-content">
         <span class="modal-close">&times;</span>
         <h3>Transfer nachtragen</h3>
-        <div class="form-group"><label>Spielername:</label><input type="text" id="retro-player-name" placeholder="Spielername" /></div>
+        <div class="form-group">
+          <label>Spielername:</label>
+          <div class="autocomplete-wrapper">
+            <input type="text" id="retro-player-name" placeholder="Spieler suchen…" autocomplete="off" oninput="searchRetroPlayer()" onfocus="searchRetroPlayer()" />
+            <ul class="autocomplete-list" id="retro-player-list"></ul>
+          </div>
+        </div>
         <div class="form-group"><label>Typ:</label><select id="retro-transfer-type"><option value="sale">Verkauf</option><option value="purchase">Kauf</option></select></div>
         <div class="form-group"><label>Betrag (€):</label><input type="text" class="money-input" id="retro-transfer-price" placeholder="0" /></div>
         <div class="form-group"><label>Datum:</label><input type="date" id="retro-transfer-date" /></div>
